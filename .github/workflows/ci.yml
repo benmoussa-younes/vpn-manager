@@ -48,8 +48,11 @@ jobs:
       - name: Core at the pin
         run: |
           pin="$(cat CORE_VERSION)"
-          git clone --branch "$pin" --depth 1 https://github.com/benmoussa-younes/core.git ../core
-          test "$(git -C ../core describe --tags --exact-match)" = "$pin"
+          commit="$(cat CORE_COMMIT)"
+          mkdir -p build-dependencies
+          git clone --branch "$pin" --depth 1 https://github.com/benmoussa-younes/core.git build-dependencies/core
+          test "$(git -C build-dependencies/core describe --tags --exact-match)" = "$pin"
+          test "$(git -C build-dependencies/core rev-parse HEAD)" = "$commit"
 
       - name: Scripts interpreter
         run: |
@@ -128,8 +131,11 @@ jobs:
       - name: Core at the pin
         run: |
           pin="$(cat CORE_VERSION)"
-          git clone --branch "$pin" --depth 1 https://github.com/benmoussa-younes/core.git ../core
-          test "$(git -C ../core describe --tags --exact-match)" = "$pin"
+          commit="$(cat CORE_COMMIT)"
+          mkdir -p build-dependencies
+          git clone --branch "$pin" --depth 1 https://github.com/benmoussa-younes/core.git build-dependencies/core
+          test "$(git -C build-dependencies/core describe --tags --exact-match)" = "$pin"
+          test "$(git -C build-dependencies/core rev-parse HEAD)" = "$commit"
 
       - name: Native AOT prerequisites
         run: sudo apt-get update && sudo apt-get install -y clang zlib1g-dev

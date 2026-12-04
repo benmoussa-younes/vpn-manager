@@ -22,20 +22,24 @@ Scripts interpreter on `PATH`; it writes nothing tracked.
 
 ## Core
 
-Core is source-only and pinned by [`CORE_VERSION`](CORE_VERSION) (`v0.4.0`). It is
-a sibling clone, never a NuGet package and never vendored:
+Core is source-only and pinned by [`CORE_VERSION`](CORE_VERSION) (`v0.4.0`) and
+[`CORE_COMMIT`](CORE_COMMIT)
+(`1128b52e4fcc516d39097c6fe91070503fe04b1c`). It is never a NuGet package, never
+vendored and never the developer's sibling checkout. A gitignored clone at
+`build-dependencies/core` is the only source:
 
 ```sh
-git clone --branch v0.4.0 --depth 1 https://github.com/benmoussa-younes/core.git ../core
+tools/scripts/binaries/core-dependency.scs           # clone at the pin and verify
+tools/scripts/binaries/core-dependency.scs --refresh # re-clone
 ```
 
-The projects reference `../../../core/src/...`; the pin and the references change
-in the same commit as the API adaptation. The gate accepts a sibling checkout
-that follows `core`'s `main` when the pin is in its history and `core/src` plus
-the root build files it pins are identical to the pin and clean. That set is a
-superset of what shapes the build, so a change to one of those files fails the
-gate even when the compiled code would not move. Any other difference in those
-files fails the gate.
+The projects reference `../../build-dependencies/core/src/...`; the pin and the
+references change in the same commit as the API adaptation. The clone comes from
+`https://github.com/benmoussa-younes/core.git` only. The bootstrap rejects a
+linked worktree (`.git` is a file), any other origin, a tag that is not the pin,
+a commit that is not `CORE_COMMIT` and a dirty tree; the remediation is
+`rm -rf build-dependencies/core` and a rerun. Working on a local core checkout
+cannot change what this repository builds.
 
 ## Conventions
 

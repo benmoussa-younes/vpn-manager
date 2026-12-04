@@ -6,6 +6,7 @@
 # The fast gate checks the tree, the licence metadata, the pinned core source,
 # the version, the build and the tests. `--aot` additionally publishes the Native
 # AOT binary, counts the ILC lines and runs `--self-test` on that exact binary.
+import "../modules/core-dependency" as core
 import "../modules/verdict" as verdict
 
 function exists(target: path) -> boolean {
@@ -67,6 +68,7 @@ let required: list<string> = [
     "NOTICE",
     "THIRD-PARTY",
     "CORE_VERSION",
+    "CORE_COMMIT",
     "global.json",
     "Directory.Build.props",
     "Directory.Packages.props",
@@ -78,6 +80,8 @@ let required: list<string> = [
     "tests/VpnManager.Core.Tests/VpnManager.Core.Tests.csproj",
     "tests/VpnManager.App.Tests/VpnManager.App.Tests.csproj",
     "tools/scripts/binaries/gate.scs",
+    "tools/scripts/binaries/core-dependency.scs",
+    "tools/scripts/modules/core-dependency.scs",
 ]
 
 let mutable absent: list<string> = []
@@ -145,59 +149,105 @@ if not report("core pin v0.4.0", pin == "v0.4.0", pin) {
     success = false
 }
 
-let core_directory = root.parent() / "core"
-if not report("core sibling clone", exists(core_directory / "src" / "Core" / "Core.csproj"), core_directory.to_string()) {
+let pinned_commit = read_text(base, "CORE_COMMIT").trim_whitespace()
+if not report("core commit is pinned", pinned_commit.length() == 40, pinned_commit) {
+    success = false
+}
+
+if pin == "" or pinned_commit.length() != 40 {
+    io.write_standard_error_line("FAIL core dependency: CORE_VERSION or CORE_COMMIT is missing")
     success = false
 } else {
-    # The consumer compiles core's sources and imports its root build files, so
-    # that set must equal the pin. core's own checkout may sit on main, where a
-    # documentation or CI change does not alter what is built here. The pin is a
-    # tag reference, so a malicious CORE_VERSION cannot become an option.
-    let pin_ref = "refs/tags/{pin}"
-    let mutable pin_problem: string = ""
-    match process.run(process.request("git", ["merge-base", "--is-ancestor", pin_ref, "HEAD"]).with_working_directory(core_directory)) {
+    match core.ensure(root, pin, pinned_commit, false) {
+        ok(_) => {
+            io.write_standard_output_line("PASS core dependency")
+        }
+        error(reason) => {
+            io.write_standard_error_line("FAIL core dependency: {reason}")
+            success = false
+        }
+    }
+}
+
+let core_directory = root / "build-dependencies" / "core"
+let mutable git_kind = "absent"
+match filesystem.get_path_status(core_directory / ".git") {
+    ok(status) => {
+        git_kind = status.kind
+    }
+    error(_) => {}
+}
+if not report("core checkout is a clone", git_kind == "directory", ".git is {git_kind}; a linked worktree uses a .git file") {
+    success = false
+} else {
+    let mutable origin_problem = ""
+    match process.run(process.request("git", ["config", "--get", "remote.origin.url"]).with_working_directory(core_directory)) {
         ok(completed) => {
-            if completed.exit_code == 1 {
-                pin_problem = "the pin is not history of the checkout"
-            } else if completed.exit_code == 128 {
-                pin_problem = "the pin is not in the checkout"
-            } else if completed.exit_code != 0 {
-                pin_problem = "git exit {completed.exit_code}"
+            let origin = completed.standard_output.trim_whitespace()
+            if completed.exit_code != 0 {
+                origin_problem = "git exit {completed.exit_code}"
+            } else if origin != "https://github.com/benmoussa-younes/core.git" {
+                origin_problem = "not the core GitHub URL: {origin}"
             }
         }
         error(failure) => {
-            pin_problem = failure.kind
+            origin_problem = failure.kind
         }
     }
-    if pin_problem == "" {
-        match process.run(process.request("git", ["diff", "--quiet", pin_ref, "HEAD", "--", "src", "Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props", "global.json", "nuget.config", ".editorconfig", ".gitattributes"]).with_working_directory(core_directory)) {
-            ok(completed) => {
-                if completed.exit_code == 1 {
-                    pin_problem = "the build inputs differ from the pin"
-                } else if completed.exit_code != 0 {
-                    pin_problem = "git exit {completed.exit_code}"
-                }
-            }
-            error(failure) => {
-                pin_problem = failure.kind
+    if not report("core origin is the GitHub repository", origin_problem == "", origin_problem) {
+        success = false
+    }
+
+    let mutable tag_problem = ""
+    match process.run(process.request("git", ["describe", "--tags", "--exact-match"]).with_working_directory(core_directory)) {
+        ok(completed) => {
+            let described = completed.standard_output.trim_whitespace()
+            if completed.exit_code != 0 {
+                tag_problem = "git exit {completed.exit_code} {completed.standard_error.trim_whitespace()}"
+            } else if described != pin {
+                tag_problem = "not {pin}: {described}"
             }
         }
-    }
-    if pin_problem == "" {
-        match process.run(process.request("git", ["-c", "status.showUntrackedFiles=normal", "status", "--porcelain", "--", "src", "Directory.Build.props", "Directory.Build.targets", "Directory.Packages.props", "global.json", "nuget.config", ".editorconfig", ".gitattributes"]).with_working_directory(core_directory)) {
-            ok(completed) => {
-                if completed.exit_code != 0 {
-                    pin_problem = "git exit {completed.exit_code}"
-                } else if completed.standard_output.trim_whitespace() != "" {
-                    pin_problem = "the build inputs have uncommitted changes"
-                }
-            }
-            error(failure) => {
-                pin_problem = failure.kind
-            }
+        error(failure) => {
+            tag_problem = failure.kind
         }
     }
-    if not report("core source at the pin", pin_problem == "", pin_problem) {
+    if not report("core source at the pin", tag_problem == "", tag_problem) {
+        success = false
+    }
+
+    let mutable commit_problem = ""
+    match process.run(process.request("git", ["rev-parse", "HEAD"]).with_working_directory(core_directory)) {
+        ok(completed) => {
+            let head = completed.standard_output.trim_whitespace()
+            if completed.exit_code != 0 {
+                commit_problem = "git exit {completed.exit_code}"
+            } else if head != pinned_commit {
+                commit_problem = "HEAD is {head}, not {pinned_commit}"
+            }
+        }
+        error(failure) => {
+            commit_problem = failure.kind
+        }
+    }
+    if not report("core commit at the pin", commit_problem == "", commit_problem) {
+        success = false
+    }
+
+    let mutable tree_problem = ""
+    match process.run(process.request("git", ["status", "--porcelain"]).with_working_directory(core_directory)) {
+        ok(completed) => {
+            if completed.exit_code != 0 {
+                tree_problem = "git exit {completed.exit_code}"
+            } else if completed.standard_output.trim_whitespace() != "" {
+                tree_problem = "the clone has uncommitted changes"
+            }
+        }
+        error(failure) => {
+            tree_problem = failure.kind
+        }
+    }
+    if not report("core tree is clean", tree_problem == "", tree_problem) {
         success = false
     }
 }

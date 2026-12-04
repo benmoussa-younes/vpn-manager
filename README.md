@@ -164,17 +164,20 @@ in the previous state directory and are rebuilt as the client runs.
 ## Build from source
 
 The product consumes **Core v0.4.0** as source: core is not a NuGet package, and
-the tag is pinned in [`CORE_VERSION`](CORE_VERSION). Clone it beside this
-repository:
+the tag and commit are pinned in [`CORE_VERSION`](CORE_VERSION) and
+[`CORE_COMMIT`](CORE_COMMIT). It lives in a gitignored clone at
+`build-dependencies/core`, never in a sibling checkout:
 
 ```bash
-git clone --branch v0.4.0 --depth 1 https://github.com/benmoussa-younes/core.git ../core
-git -C ../core describe --tags --exact-match   # prints v0.4.0 for this clone
+./tools/scripts/binaries/core-dependency.scs           # clone at the pin and verify
+./tools/scripts/binaries/core-dependency.scs --refresh # re-clone
 ```
 
-A sibling checkout that follows `core`'s `main` is accepted when the pin is in
-its history and `core/src` plus the root build files the gate pins are identical
-to the pin and clean.
+The clone comes from `https://github.com/benmoussa-younes/core.git` only. The
+bootstrap rejects a linked worktree (`.git` is a file), any other origin, a tag
+that is not the pin, a commit that is not `CORE_COMMIT` and a dirty tree; remove
+`build-dependencies/core` and rerun to recover. The gate runs the same bootstrap
+before it builds.
 
 Then build, test and run the gate:
 
