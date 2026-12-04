@@ -79,6 +79,52 @@ jobs:
           version="$(dotnet msbuild src/VpnManager.App/VpnManager.App.csproj -getProperty:VersionPrefix -nologo)"
           test "$version" = "${TAG#v}"
 
+      - name: Verify the release tag is signed and on main
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ref="$GITHUB_REF"
+          if [ "${ref#refs/tags/}" = "$ref" ]; then
+            ref="refs/tags/${TAG}"
+          fi
+          api_path="repos/${GH_REPO}/git"
+          api_ref="${ref#refs/}"
+          object_type="$(gh api "${api_path}/ref/${api_ref}" \
+            -q .object.type)"
+          object_sha="$(gh api "${api_path}/ref/${api_ref}" \
+            -q .object.sha)"
+          case "$object_type" in
+            tag)
+              verified="$(gh api "${api_path}/tags/${object_sha}" \
+                -q .verification.verified)"
+              ;;
+            commit)
+              verified="$(gh api "${api_path}/commits/${object_sha}" \
+                -q .verification.verified)"
+              ;;
+            *)
+              echo "TAG_OBJECT_UNEXPECTED: ${ref} is a ${object_type}" >&2
+              exit 1
+              ;;
+          esac
+          if [ "$verified" != "true" ]; then
+            echo "TAG_SIGNATURE_UNVERIFIED: ${ref} is not verified" >&2
+            exit 1
+          fi
+          head_sha="$(git rev-parse HEAD)"
+          tag_sha="$(git rev-list -n1 "${TAG}")"
+          if [ "$head_sha" != "$tag_sha" ]; then
+            echo "TAG_CHECKOUT_MISMATCH: HEAD ${head_sha} is not ${ref}" >&2
+            exit 1
+          fi
+          git fetch --no-tags origin \
+            "+refs/heads/main:refs/remotes/origin/main"
+          if ! git merge-base --is-ancestor "$head_sha" origin/main; then
+            echo "TAG_NOT_ON_MAIN: ${head_sha} is not on origin/main" >&2
+            exit 1
+          fi
+
       - name: Debian package
         run: packaging/build-deb.sh
 
