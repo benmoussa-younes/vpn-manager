@@ -1,3 +1,6 @@
+# Pinned core clone; the bootstrap recreates it.
+build-dependencies/
+
 # Build output
 bin/
 obj/

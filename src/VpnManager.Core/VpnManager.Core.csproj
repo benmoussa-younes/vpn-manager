@@ -18,10 +18,10 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../../core/src/Core/Core.csproj" />
-    <ProjectReference Include="../../../core/src/Core.Platform/Core.Platform.csproj" />
-    <ProjectReference Include="../../../core/src/Core.Platform.Linux/Core.Platform.Linux.csproj" />
-    <ProjectReference Include="../../../core/src/Core.IO/Core.IO.csproj" />
-    <ProjectReference Include="../../../core/src/Core.Mvp/Core.Mvp.csproj" />
+    <ProjectReference Include="../../build-dependencies/core/src/Core/Core.csproj" />
+    <ProjectReference Include="../../build-dependencies/core/src/Core.Platform/Core.Platform.csproj" />
+    <ProjectReference Include="../../build-dependencies/core/src/Core.Platform.Linux/Core.Platform.Linux.csproj" />
+    <ProjectReference Include="../../build-dependencies/core/src/Core.IO/Core.IO.csproj" />
+    <ProjectReference Include="../../build-dependencies/core/src/Core.Mvp/Core.Mvp.csproj" />
   </ItemGroup>
 </Project>

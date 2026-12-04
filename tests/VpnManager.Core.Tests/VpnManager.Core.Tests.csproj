@@ -20,6 +20,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\VpnManager.Core\VpnManager.Core.csproj" />
-    <ProjectReference Include="../../../core/src/Core.Platform.Linux/Core.Platform.Linux.csproj" />
+    <ProjectReference Include="../../build-dependencies/core/src/Core.Platform.Linux/Core.Platform.Linux.csproj" />
   </ItemGroup>
 </Project>

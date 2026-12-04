@@ -6,7 +6,7 @@
 # source for a future signed source package.
 #
 # Prerequisites: the .NET SDK pinned by global.json, a clang toolchain (Native
-# AOT), dpkg-deb, and Core cloned at the CORE_VERSION pin beside this repository.
+# AOT), dpkg-deb, and the pinned Core clone in build-dependencies/core.
 set -eu
 
 here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
@@ -15,10 +15,9 @@ repo=$(dirname -- "$here")
 version=$(sed -n 's/.*<VersionPrefix[^>]*>\([^<]*\)<\/VersionPrefix>.*/\1/p' "$repo/Directory.Build.props" | head -1)
 [ -n "$version" ] || { echo "VersionPrefix not found in Directory.Build.props" >&2; exit 1; }
 
-pin=$(tr -d '[:space:]' < "$repo/CORE_VERSION")
-core=$(dirname -- "$repo")/core
+core="$repo/build-dependencies/core"
 [ -f "$core/src/Core/Core.csproj" ] || {
-    echo "Core is missing: clone https://github.com/benmoussa-younes/core at $pin beside this repository" >&2
+    echo "Core is missing: run tools/scripts/binaries/core-dependency.scs" >&2
     exit 1
 }
 

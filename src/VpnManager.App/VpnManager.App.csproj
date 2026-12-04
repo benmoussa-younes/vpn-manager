@@ -22,12 +22,12 @@
 
   <ItemGroup>
     <ProjectReference Include="..\VpnManager.Core\VpnManager.Core.csproj" />
-    <ProjectReference Include="../../../core/src/Core/Core.csproj" />
-    <ProjectReference Include="../../../core/src/Core.Platform.Linux/Core.Platform.Linux.csproj" />
-    <ProjectReference Include="../../../core/src/Core.UI/Core.UI.csproj" />
-    <ProjectReference Include="../../../core/src/Core.Mvp/Core.Mvp.csproj" />
-    <ProjectReference Include="../../../core/src/Core.Serialization/Core.Serialization.csproj" />
-    <ProjectReference Include="../../../core/src/Core.IO/Core.IO.csproj" />
+    <ProjectReference Include="../../build-dependencies/core/src/Core/Core.csproj" />
+    <ProjectReference Include="../../build-dependencies/core/src/Core.Platform.Linux/Core.Platform.Linux.csproj" />
+    <ProjectReference Include="../../build-dependencies/core/src/Core.UI/Core.UI.csproj" />
+    <ProjectReference Include="../../build-dependencies/core/src/Core.Mvp/Core.Mvp.csproj" />
+    <ProjectReference Include="../../build-dependencies/core/src/Core.Serialization/Core.Serialization.csproj" />
+    <ProjectReference Include="../../build-dependencies/core/src/Core.IO/Core.IO.csproj" />
   </ItemGroup>
 
   <ItemGroup>
