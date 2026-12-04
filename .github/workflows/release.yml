@@ -112,10 +112,16 @@ jobs:
             echo "TAG_SIGNATURE_UNVERIFIED: ${ref} is not verified" >&2
             exit 1
           fi
+          head_sha="$(git rev-parse HEAD)"
+          tag_sha="$(git rev-list -n1 "${TAG}")"
+          if [ "$head_sha" != "$tag_sha" ]; then
+            echo "TAG_CHECKOUT_MISMATCH: HEAD ${head_sha} is not ${ref}" >&2
+            exit 1
+          fi
           git fetch --no-tags origin \
             "+refs/heads/main:refs/remotes/origin/main"
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "TAG_NOT_ON_MAIN: ${GITHUB_SHA} is not on origin/main" >&2
+          if ! git merge-base --is-ancestor "$head_sha" origin/main; then
+            echo "TAG_NOT_ON_MAIN: ${head_sha} is not on origin/main" >&2
             exit 1
           fi
 
