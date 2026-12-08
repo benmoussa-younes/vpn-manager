@@ -1,0 +1,58 @@
+# SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@pm.me>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# gate-vpn — the product's fixed elevation, path and secret-output rules.
+
+import "./repo.scs" as repo
+
+public function check(base: path, options: map<string, string>) -> list<string> {
+    let mutable problems: list<string> = []
+
+    for problem in repo.absent_problems(
+        base,
+        "the GUI or the helper invokes sudo",
+        ["sudo"],
+        ["src/VpnManager.App", "src/VpnManager.Helper"],
+        repo.tool_environment()) {
+        problems.append(problem)
+    }
+    for problem in repo.absent_problems(
+        base,
+        "the GUI or the helper touches /etc/wireguard",
+        ["/etc/wireguard"],
+        ["src/VpnManager.App", "src/VpnManager.Helper"],
+        repo.tool_environment()) {
+        problems.append(problem)
+    }
+    for problem in repo.absent_problems(
+        base,
+        "a private key is printed",
+        [r"Write(Line)?\([^)]*(PrivateKey|SecretKey|privateKey|secretKey)"],
+        ["src/VpnManager.App"],
+        repo.tool_environment()) {
+        problems.append(problem)
+    }
+
+    let root_action = repo.read_text(base, "src/VpnManager.App/Privileges/PkexecRootActionService.cs")
+    for expected in [
+        "internal const string HelperPath = \"/usr/lib/vpn-manager/vpn-manager-helper\";",
+        "internal const string PkexecPath = \"/usr/bin/pkexec\";",
+        "internal const string Verb = \"sysctl-src-valid-mark\";",
+        "new(PkexecPath, [HelperPath, Verb])",
+    ] {
+        if not root_action.contains(expected) {
+            problems.append("the fixed root action: missing `{expected}`")
+        }
+    }
+
+    let helper = repo.read_text(base, "src/VpnManager.Helper/HelperCommand.cs")
+    for expected in [
+        "args is [\"--self-test\"]",
+        "args is [\"sysctl-src-valid-mark\"]",
+        "internal const string Path = \"/proc/sys/net/ipv4/conf/all/src_valid_mark\";",
+    ] {
+        if not helper.contains(expected) {
+            problems.append("the fixed helper verb: missing `{expected}`")
+        }
+    }
+    return problems
+}

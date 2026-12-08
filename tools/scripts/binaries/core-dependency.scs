@@ -2,7 +2,6 @@
 # SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@pm.me>
 # SPDX-License-Identifier: GPL-3.0-or-later
 import "../modules/core-dependency" as core
-import "../modules/verdict" as verdict
 
 let root: path = process.script_path().parent().parent().parent().parent()
 let tag = core.read_pin(root, "CORE_VERSION")
@@ -29,7 +28,7 @@ for argument in process.arguments() {
 match core.ensure(root, tag, commit, refresh) {
     ok(_) => {
         io.write_standard_output_line("PASS core dependency: {tag} at {commit}")
-        io.write_standard_output_line(verdict.line(true))
+        io.write_standard_output_line("VERDICT: PASS")
         process.exit_with_code(0)
     }
     error(reason) => {
