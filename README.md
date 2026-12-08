@@ -191,11 +191,14 @@ dotnet test    VpnManager.slnx -c Release --no-build
 ./tools/scripts/binaries/gate.scs                # one VERDICT line, exit 0/1
 ```
 
-The gate needs the Scripts interpreter on `PATH` (`scripts --version`), Git and
-`reuse` (`reuse lint`). The `.scs` syntax check is a CI step, not a verdict:
+The gate needs the Scripts interpreter on `PATH` (`scripts --version`), Git,
+`reuse`, `shellcheck`, the Native AOT toolchain and `dbus-run-session`. The
+`.scs` syntax check is a CI step, not a verdict:
 
 ```bash
-scripts check tools/scripts/binaries/gate.scs
+scripts check --deny-warnings tools/scripts/binaries/gate.scs
+scripts check --deny-warnings tools/scripts/binaries/core-dependency.scs
+scripts check --module tools/scripts/modules/gate-vpn.scs
 ```
 
 Publish the only shipping form, Native AOT. It needs a C toolchain and the

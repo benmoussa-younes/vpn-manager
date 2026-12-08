@@ -63,6 +63,19 @@ jobs:
           tar -xzf "$RUNNER_TEMP/scripts.tar.gz" -C "$RUNNER_TEMP"
           sudo install -m 0755 "$RUNNER_TEMP/scripts-0.3.0/scripts" /usr/local/bin/scripts
 
+      - name: Gate syntax
+        run: |
+          for program in tools/scripts/binaries/*.scs; do
+            scripts check --deny-warnings "$program"
+            scripts format --check "$program"
+          done
+          for module in tools/scripts/modules/*.scs; do
+            scripts check --module "$module"
+            scripts format --check "$module"
+          done
+          scripts check --deny-warnings tools/sbom.scs
+          scripts format --check tools/sbom.scs
+
       - name: Gate prerequisites
         run: >
           sudo apt-get update &&
