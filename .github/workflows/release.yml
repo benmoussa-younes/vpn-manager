@@ -19,6 +19,7 @@ concurrency:
 
 env:
   TAG: ${{ github.event.inputs.tag || github.ref_name }}
+  TMPDIR: /tmp
 
 jobs:
   build:
@@ -56,7 +57,7 @@ jobs:
         run: >
           sudo apt-get update &&
           sudo apt-get install -y --no-install-recommends
-          clang zlib1g-dev libfontconfig1 lintian
+          clang zlib1g-dev libfontconfig1 lintian dbus libglib2.0-bin shellcheck
 
       - name: Scripts interpreter
         run: |
@@ -72,7 +73,16 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Gate, including the Native AOT proof
-        run: scripts run tools/scripts/binaries/gate.scs --aot
+        run: scripts run tools/scripts/binaries/gate.scs all --log gate.log
+
+      - name: Upload the gate log
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gate-log
+          if-no-files-found: ignore
+          retention-days: 7
+          path: gate.log
 
       - name: Verify tag matches VersionPrefix
         run: |
