@@ -9,7 +9,7 @@
 # AOT), dpkg-deb, and the pinned Core clone in build-dependencies/core.
 set -eu
 
-here=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 repo=$(dirname -- "$here")
 
 version=$(sed -n 's/.*<VersionPrefix[^>]*>\([^<]*\)<\/VersionPrefix>.*/\1/p' "$repo/Directory.Build.props" | head -1)
