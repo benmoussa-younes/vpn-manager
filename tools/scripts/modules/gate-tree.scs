@@ -98,7 +98,7 @@ public function check(base: path, options: map<string, string>) -> list<string> 
         base,
         "internal host or personal path",
         ["/home/", "/srv/github", "old-archive-do-not-read"],
-        [".", ":(exclude)tools/scripts"],
+        [".", ":(exclude)tools/scripts/modules/gate-tree.scs"],
         repo.tool_environment()) {
         problems.append(problem)
     }
@@ -106,7 +106,7 @@ public function check(base: path, options: map<string, string>) -> list<string> 
         base,
         "old product name",
         ["bitcrafts|BitCrafts"],
-        [".", ":(exclude)tools/scripts"],
+        [".", ":(exclude)tools/scripts/modules/gate-tree.scs"],
         repo.tool_environment()) {
         problems.append(problem)
     }
