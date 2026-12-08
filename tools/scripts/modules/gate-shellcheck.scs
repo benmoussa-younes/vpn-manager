@@ -1,0 +1,18 @@
+# SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@pm.me>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# gate-shellcheck — shellcheck on the repository's shell tooling.
+
+import "./repo.scs" as repo
+import "./shellcheck.scs" as shellcheck
+
+public function check(base: path, options: map<string, string>) -> list<string> {
+    let files: list<string> = [
+        "packaging/build-deb.sh",
+        "packaging/debian/vpn-manager.postinst",
+    ]
+    let mutable arguments = ["-S", "warning"]
+    for file in files {
+        arguments.append(file)
+    }
+    return shellcheck.shellcheck_problems(base, "shellcheck", arguments, repo.tool_environment())
+}

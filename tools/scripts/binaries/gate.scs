@@ -1,540 +1,335 @@
 #!/usr/bin/env -S scripts run
-# gate.scs — read-only verification of the VPN Manager repository.
+# SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@pm.me>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# gate.scs — the only verification entry point of the VPN Manager repository.
 #
-#   tools/scripts/binaries/gate.scs [--aot]
+#   tools/scripts/binaries/gate.scs [all|static|self|bench|profile|<check>]
+#       [--no-build] [--bench] [--log PATH] [--list] [--help]
 #
-# The fast gate checks the tree, the licence metadata, the pinned core source,
-# the version, the build and the tests. `--aot` additionally publishes the Native
-# AOT binary, counts the ILC lines and runs `--self-test` on that exact binary.
-import "../modules/core-dependency" as core
-import "../modules/verdict" as verdict
+# It parses once, runs the route modules and prints one verdict line. The log
+# is $TMPDIR/opencode/vpn-manager/logs/gate.log unless --log names another path.
 
-function exists(target: path) -> boolean {
-    match filesystem.get_path_status(target) {
+import "../modules/contract.scs" as contract
+import "../modules/repo.scs" as repo
+import "../modules/verdict.scs" as verdict
+import "../modules/gate-tree.scs" as gate_tree
+import "../modules/gate-secrets.scs" as gate_secrets
+import "../modules/gate-build.scs" as gate_build
+import "../modules/gate-format.scs" as gate_format
+import "../modules/gate-lint.scs" as gate_lint
+import "../modules/gate-tests.scs" as gate_tests
+import "../modules/gate-integration.scs" as gate_integration
+import "../modules/gate-aot.scs" as gate_aot
+import "../modules/gate-packaging.scs" as gate_packaging
+import "../modules/gate-sbom.scs" as gate_sbom
+import "../modules/gate-core.scs" as gate_core
+import "../modules/gate-licence.scs" as gate_licence
+import "../modules/gate-shellcheck.scs" as gate_shellcheck
+import "../modules/gate-vpn.scs" as gate_vpn
+import "../modules/gate-self.scs" as gate_self
+import "../modules/gate-bench.scs" as gate_bench
+import "../modules/gate-profile.scs" as gate_profile
+
+function usage() -> string {
+    return "usage: gate.scs [all|static|self|bench|profile|<check>] [--no-build] [--bench] [--log PATH] [--list] [--help]"
+}
+
+function print_help() -> unit {
+    io.write_standard_output_line(usage())
+    io.write_standard_output_line("  all       every mandatory check (default; bench only with --bench)")
+    io.write_standard_output_line("  static    tree, secrets, format, analyzers, reuse, shellcheck, vpn, self")
+    io.write_standard_output_line("  self      all, then prove the profile contract")
+    io.write_standard_output_line("  bench     advisory benchmark entry")
+    io.write_standard_output_line("  profile   advisory profiling entry")
+    io.write_standard_output_line("  <check>   run one mandatory check by name")
+    io.write_standard_output_line("  --list    print the mandatory check names")
+    io.write_standard_output_line("  --log     write the step log to PATH")
+    io.write_standard_output_line("  --no-build / --bench")
+}
+
+function refuse(message: string, argument: string) -> unit {
+    io.write_standard_error_line("gate: {message} {json.encode(json.from_string(argument)).value_or("\"?\"")}")
+    io.write_standard_error_line(usage())
+    process.exit_with_code(2)
+}
+
+function run_route(name: string, base: path, options: map<string, string>) -> list<string> {
+    if name == "tree" {
+        return gate_tree.check(base, options)
+    }
+    if name == "secrets" {
+        return gate_secrets.check(base, options)
+    }
+    if name == "build" {
+        return gate_build.check(base, options)
+    }
+    if name == "format" {
+        return gate_format.check(base, options)
+    }
+    if name == "analyzers" {
+        return gate_lint.check(base, options)
+    }
+    if name == "tests" {
+        return gate_tests.check(base, options)
+    }
+    if name == "integration" {
+        return gate_integration.check(base, options)
+    }
+    if name == "aot" {
+        return gate_aot.check(base, options)
+    }
+    if name == "packaging" {
+        return gate_packaging.check(base, options)
+    }
+    if name == "sbom" {
+        return gate_sbom.check(base, options)
+    }
+    if name == "core" {
+        return gate_core.check(base, options)
+    }
+    if name == "reuse" {
+        return gate_licence.check(base, options)
+    }
+    if name == "shellcheck" {
+        return gate_shellcheck.check(base, options)
+    }
+    if name == "vpn" {
+        return gate_vpn.check(base, options)
+    }
+    if name == "bench" {
+        return gate_bench.check(base, options)
+    }
+    if name == "profile" {
+        return gate_profile.check(base, options)
+    }
+    return ["no route for `{name}`"]
+}
+
+function first_line(text: string) -> string {
+    let lines = text.lines()
+    if lines.length() == 0 {
+        return ""
+    }
+    return lines[0]
+}
+
+function append_log(target: path, text: string) -> unit {
+    match filesystem.append_file(text, target) {
         ok(_) => {
-            return true
         }
-        error(_) => {
-            return false
-        }
-    }
-}
-
-function read_text(base: string, relative: string) -> string {
-    match filesystem.read_file("{base}/{relative}".to_path()) {
-        ok(content) => {
-            return content
-        }
-        error(_) => {
-            return ""
+        error(failure) => {
+            io.write_standard_error_line("gate: cannot write the log: {failure.kind}")
         }
     }
 }
 
-function report(name: string, passed: boolean, detail: string) -> boolean {
-    if passed {
-        io.write_standard_output_line("PASS {name}")
+function report_check(target: path, name: string, problems: list<string>) -> unit {
+    if problems.length() == 0 {
+        append_log(target, "PASS {name}\n")
+        io.write_standard_error_line("PASS {name}")
     } else {
-        io.write_standard_error_line("FAIL {name}: {detail}")
+        append_log(target, "FAIL {name}: {problems[0]}\n")
+        io.write_standard_error_line("FAIL {name}: {problems[0]}")
     }
-    return passed
 }
 
-let root: path = process.script_path().parent().parent().parent().parent()
-let base: string = root.to_string()
-let mutable success = true
-let mutable aot_mode = false
-# The test summary is localized and Debian ships no ICU: the overlay makes every
-# dotnet call below report the same result whatever the operator's locale.
-let tool_environment: map<string, string> = {
-    "DOTNET_CLI_UI_LANGUAGE": "en",
-    "DOTNET_SYSTEM_GLOBALIZATION_INVARIANT": "1",
-    "DOTNET_NOLOGO": "1",
-    "DOTNET_CLI_TELEMETRY_OPTOUT": "1",
+let base = repo.root_from(process.script_path())
+let mandatory = contract.mandatory()
+let mutable valid = ["all", "static", "self", "bench", "profile", "help"]
+for name in mandatory {
+    if not valid.contains(name) {
+        valid.append(name)
+    }
 }
+
+let mutable command = "all"
+let mutable selected = false
+let mutable no_build = false
+let mutable bench_flag = false
+let mutable list_only = false
+let mutable log_argument = ""
+let mutable log_expected = false
+let mutable unknown: list<string> = []
+
 for argument in process.arguments() {
-    if argument == "--aot" {
-        aot_mode = true
+    if log_expected {
+        log_argument = argument
+        log_expected = false
+    } else if argument == "--log" {
+        log_expected = true
+    } else if argument == "--no-build" {
+        no_build = true
+    } else if argument == "--bench" {
+        bench_flag = true
+    } else if argument == "--list" {
+        list_only = true
+    } else if argument == "--help" or argument == "-h" or argument == "help" {
+        print_help()
+        process.exit_with_code(0)
+    } else if argument.starts_with("-") {
+        unknown.append(argument)
+    } else if selected {
+        refuse("one subcommand only", argument)
+    } else if not valid.contains(argument) {
+        refuse("unknown subcommand", argument)
+    } else {
+        command = argument
+        selected = true
     }
 }
 
-let required: list<string> = [
-    "README.md",
-    "AGENTS.md",
-    "CHANGELOG.md",
-    "SECURITY.md",
-    "CONTRIBUTING.md",
-    "REUSE.toml",
-    "NOTICE",
-    "THIRD-PARTY",
-    "CORE_VERSION",
-    "CORE_COMMIT",
-    "global.json",
-    "Directory.Build.props",
-    "Directory.Packages.props",
-    "VpnManager.slnx",
-    "LICENSE",
-    "LICENSES/GPL-3.0-or-later.txt",
-    "src/VpnManager.Core/VpnManager.Core.csproj",
-    "src/VpnManager.App/VpnManager.App.csproj",
-    "tests/VpnManager.Core.Tests/VpnManager.Core.Tests.csproj",
-    "tests/VpnManager.App.Tests/VpnManager.App.Tests.csproj",
-    "tools/scripts/binaries/gate.scs",
-    "tools/scripts/binaries/core-dependency.scs",
-    "tools/scripts/modules/core-dependency.scs",
-]
-
-let mutable absent: list<string> = []
-for relative in required {
-    if not exists(root / relative) {
-        absent.append(relative)
-    }
+if log_expected {
+    refuse("option --log needs a path", "--log")
 }
-if not report("required files", absent.length() == 0, absent.join(", ")) {
-    success = false
+if unknown.length() > 0 {
+    refuse("unknown option", unknown[0])
 }
 
-# The rule is about what the repository ships: the agent runtime creates an
-# ignored .opencode/ in every checkout, which is not a tracked tree.
-let mutable forbidden_dirs: list<string> = []
-for relative in ["docs", ".agents", ".opencode", ".vscode", "vendor"] {
-    match process.run(process.request("git", ["ls-files", "--", relative]).with_working_directory(root)) {
-        ok(completed) => {
-            if completed.standard_output.trim_whitespace() != "" {
-                forbidden_dirs.append(relative)
-            }
-        }
-        error(_) => {
-            forbidden_dirs.append(relative)
+if list_only {
+    io.write_standard_output_line(mandatory.join(" "))
+    process.exit_with_code(0)
+}
+
+let full_run = command == "all" or command == "self"
+let include_bench = bench_flag and full_run
+let mutable selected_names: list<string> = []
+if full_run {
+    for name in mandatory {
+        if name != "self" {
+            selected_names.append(name)
         }
     }
-}
-if not report("no local or vendored tree", forbidden_dirs.length() == 0, forbidden_dirs.join(", ")) {
-    success = false
+    if include_bench {
+        selected_names.append("bench")
+    }
+} else if command == "static" {
+    for name in contract.static_checks() {
+        if name != "self" {
+            selected_names.append(name)
+        }
+    }
+} else {
+    selected_names.append(command)
 }
 
-# A build output is never a tracked file: the release rebuilds it, and a tracked
-# copy enters the SPDX document, and the source archive unless it sits under the
-# export-ignored artifacts/.
-let mutable tracked_artifacts: string = ""
-let mutable artifact_scan_error: string = ""
-match process.run(process.request("git", ["ls-files", "--", "artifacts", "*.deb"]).with_working_directory(root)) {
-    ok(completed) => {
-        if completed.exit_code == 0 {
-            tracked_artifacts = completed.standard_output.trim_whitespace()
-        } else {
-            artifact_scan_error = "git exit {completed.exit_code}"
-        }
+let log_target = repo.log_path(base, log_argument)
+if not repo.mkdir(base, log_target.parent().to_string()) {
+    io.write_standard_error_line("gate: cannot create the log directory for `{log_target}`")
+    process.exit_with_code(2)
+}
+match filesystem.write_file_overwrite("", log_target) {
+    ok(_) => {
     }
     error(failure) => {
-        artifact_scan_error = failure.kind
+        io.write_standard_error_line("gate: cannot create the log: {failure.kind}")
+        process.exit_with_code(2)
     }
 }
-if not report("no tracked build artifact", artifact_scan_error == "" and tracked_artifacts == "", "{artifact_scan_error}{tracked_artifacts}") {
-    success = false
-}
 
-let props = read_text(base, "Directory.Build.props")
-if not report("version 0.1.0", props.contains(">0.1.0</VersionPrefix>"), "Directory.Build.props") {
-    success = false
+let lock_directory = match environment.get_variable("SCRIPTS_GATE_LOCK_DIRECTORY") {
+    ok(value) => value
+    error(_) => "{repo.temp_root()}/opencode/vpn-manager"
 }
-
-let changelog = read_text(base, "CHANGELOG.md")
-if not report("changelog 0.1.0", changelog.contains("## [0.1.0]"), "CHANGELOG.md") {
-    success = false
+if not repo.mkdir(base, lock_directory) {
+    io.write_standard_error_line("gate: cannot create the lock directory `{lock_directory}`")
+    process.exit_with_code(2)
 }
-
-let pin = read_text(base, "CORE_VERSION").trim_whitespace()
-if not report("core pin v0.4.0", pin == "v0.4.0", pin) {
-    success = false
-}
-
-let pinned_commit = read_text(base, "CORE_COMMIT").trim_whitespace()
-if not report("core commit is pinned", pinned_commit.length() == 40, pinned_commit) {
-    success = false
-}
-
-if pin == "" or pinned_commit.length() != 40 {
-    io.write_standard_error_line("FAIL core dependency: CORE_VERSION or CORE_COMMIT is missing")
-    success = false
-} else {
-    match core.ensure(root, pin, pinned_commit, false) {
+let lock_target = "{lock_directory}/gate.lock".to_path()
+let mutable lock_result = filesystem.acquire_file_lock(lock_target, 0)
+let mutable locked = false
+let mutable waits = 0
+while not locked and waits < 60 {
+    match lock_result {
         ok(_) => {
-            io.write_standard_output_line("PASS core dependency")
-        }
-        error(reason) => {
-            io.write_standard_error_line("FAIL core dependency: {reason}")
-            success = false
-        }
-    }
-}
-
-let core_directory = root / "build-dependencies" / "core"
-let mutable git_kind = "absent"
-match filesystem.get_path_status(core_directory / ".git") {
-    ok(status) => {
-        git_kind = status.kind
-    }
-    error(_) => {}
-}
-if not report("core checkout is a clone", git_kind == "directory", ".git is {git_kind}; a linked worktree uses a .git file") {
-    success = false
-} else {
-    let mutable origin_problem = ""
-    match process.run(process.request("git", ["config", "--get", "remote.origin.url"]).with_working_directory(core_directory)) {
-        ok(completed) => {
-            let origin = completed.standard_output.trim_whitespace()
-            if completed.exit_code != 0 {
-                origin_problem = "git exit {completed.exit_code}"
-            } else if origin != "https://github.com/benmoussa-younes/core.git" {
-                origin_problem = "not the core GitHub URL: {origin}"
-            }
+            locked = true
         }
         error(failure) => {
-            origin_problem = failure.kind
-        }
-    }
-    if not report("core origin is the GitHub repository", origin_problem == "", origin_problem) {
-        success = false
-    }
-
-    let mutable tag_problem = ""
-    match process.run(process.request("git", ["describe", "--tags", "--exact-match"]).with_working_directory(core_directory)) {
-        ok(completed) => {
-            let described = completed.standard_output.trim_whitespace()
-            if completed.exit_code != 0 {
-                tag_problem = "git exit {completed.exit_code} {completed.standard_error.trim_whitespace()}"
-            } else if described != pin {
-                tag_problem = "not {pin}: {described}"
+            if failure.kind != "timed_out" {
+                io.write_standard_error_line("gate: cannot take the lock: {failure.kind}")
+                process.exit_with_code(2)
             }
-        }
-        error(failure) => {
-            tag_problem = failure.kind
-        }
-    }
-    if not report("core source at the pin", tag_problem == "", tag_problem) {
-        success = false
-    }
-
-    let mutable commit_problem = ""
-    match process.run(process.request("git", ["rev-parse", "HEAD"]).with_working_directory(core_directory)) {
-        ok(completed) => {
-            let head = completed.standard_output.trim_whitespace()
-            if completed.exit_code != 0 {
-                commit_problem = "git exit {completed.exit_code}"
-            } else if head != pinned_commit {
-                commit_problem = "HEAD is {head}, not {pinned_commit}"
+            if waits == 0 {
+                io.write_standard_error_line("gate: another gate holds {lock_target}; waiting")
             }
-        }
-        error(failure) => {
-            commit_problem = failure.kind
-        }
-    }
-    if not report("core commit at the pin", commit_problem == "", commit_problem) {
-        success = false
-    }
-
-    let mutable tree_problem = ""
-    match process.run(process.request("git", ["status", "--porcelain"]).with_working_directory(core_directory)) {
-        ok(completed) => {
-            if completed.exit_code != 0 {
-                tree_problem = "git exit {completed.exit_code}"
-            } else if completed.standard_output.trim_whitespace() != "" {
-                tree_problem = "the clone has uncommitted changes"
-            }
-        }
-        error(failure) => {
-            tree_problem = failure.kind
-        }
-    }
-    if not report("core tree is clean", tree_problem == "", tree_problem) {
-        success = false
-    }
-}
-
-let gpl = read_text(base, "LICENSES/GPL-3.0-or-later.txt")
-if not report("GPL-3.0-or-later text", gpl.contains("GNU GENERAL PUBLIC LICENSE"), "LICENSES/GPL-3.0-or-later.txt") {
-    success = false
-}
-
-# GitHub reads the licence from the repository root only, and a rewritten copy
-# loses its detection: the root file stays the exact SPDX text.
-let root_gpl = read_text(base, "LICENSE")
-if not report("root LICENSE is the GPL-3.0 text", root_gpl != "" and root_gpl == gpl, "LICENSE") {
-    success = false
-}
-
-# A code host reads the blob, not its target: a symlink would pass the text rule
-# and fail the detection it exists to get. An executable regular file is still
-# read as text, so 100755 is accepted; an entry missing from the index is not.
-let mutable licence_mode: string = ""
-let mutable licence_mode_error: string = ""
-match process.run(process.request("git", ["ls-files", "-s", "--", "LICENSE"]).with_working_directory(root)) {
-    ok(completed) => {
-        if completed.exit_code == 0 {
-            let entry = completed.standard_output.trim_whitespace()
-            let regular = entry.starts_with("100644 ") or entry.starts_with("100755 ")
-            if not regular {
-                licence_mode = entry
-            }
-            if entry == "" {
-                licence_mode = "not in the index"
-            }
-        } else {
-            licence_mode_error = "git exit {completed.exit_code}"
-        }
-    }
-    error(failure) => {
-        licence_mode_error = failure.kind
-    }
-}
-if not report("root LICENSE is a regular file", licence_mode_error == "" and licence_mode == "", "{licence_mode_error}{licence_mode}") {
-    success = false
-}
-
-let reuse = read_text(base, "REUSE.toml")
-if not report("REUSE default GPL", reuse.contains("GPL-3.0-or-later"), "REUSE.toml") {
-    success = false
-}
-
-let control = read_text(base, "packaging/debian/control")
-let package_script = read_text(base, "packaging/build-deb.sh")
-let dependencies_ok = control.contains("network-manager") and control.contains("wireguard-tools") and control.contains("pkexec") and package_script.contains("network-manager") and package_script.contains("wireguard-tools") and package_script.contains("pkexec")
-if not report("debian dependencies", dependencies_ok, "network-manager, wireguard-tools and pkexec") {
-    success = false
-}
-
-let mutable markdown_to_check: list<string> = []
-match process.run(process.request("git", ["ls-files", "--cached", "--others", "--exclude-standard"]).with_working_directory(root)) {
-    ok(completed) => {
-        if completed.exit_code != 0 {
-            if not report("tracked file list", false, "git exit {completed.exit_code}") {
-                success = false
-            }
-        } else {
-            for entry in completed.standard_output.lines() {
-                let name = entry.trim_whitespace()
-                if name.ends_with(".md") {
-                    markdown_to_check.append(name)
+            match time.sleep_milliseconds(1000) {
+                ok(_) => {
+                }
+                error(_) => {
                 }
             }
-        }
-    }
-    error(failure) => {
-        if not report("tracked file list", false, failure.kind) {
-            success = false
+            waits += 1
+            lock_result = filesystem.acquire_file_lock(lock_target, 0)
         }
     }
 }
+if not locked {
+    io.write_standard_error_line("gate: the lock is still held after 60 seconds")
+    process.exit_with_code(1)
+}
 
-let mutable unexpected_markdown: list<string> = []
-for name in markdown_to_check {
-    if name != "README.md" and name != "AGENTS.md" and name != "CHANGELOG.md" and name != "SECURITY.md" and name != "CONTRIBUTING.md" and name != "packaging/README.md" {
-        unexpected_markdown.append(name)
+let no_build_value = match no_build {
+    true => "1"
+    false => "0"
+}
+let options: map<string, string> = {
+    "no_build": no_build_value,
+}
+
+let mutable first_problem = ""
+let mutable executed: list<string> = []
+let mutable build_failed = false
+for name in selected_names {
+    if build_failed and (name == "tests" or name == "aot" or name == "integration") {
+        executed.append(name)
+        let skipped = ["skipped: build failed"]
+        report_check(log_target, name, skipped)
+        continue
+    }
+    let problems = run_route(name, base, options)
+    executed.append(name)
+    report_check(log_target, name, problems)
+    if problems.length() > 0 and first_problem == "" {
+        first_problem = "{name}: {first_line(problems[0])}"
+    }
+    if name == "build" and problems.length() > 0 {
+        build_failed = true
     }
 }
-if not report("markdown allowlist", unexpected_markdown.length() == 0, unexpected_markdown.join(", ")) {
-    success = false
-}
 
-let mutable agent_files = 0
-for name in markdown_to_check {
-    if name == "AGENTS.md" {
-        agent_files = agent_files + 1
-    }
-}
-if not report("one root AGENTS.md", agent_files == 1, "{agent_files} found") {
-    success = false
-}
-
-match process.run(process.request("git", ["grep", "-InE", "-e", "/home/|/srv/github|old-archive-do-not-read", "--", ".", ":(exclude)tools/scripts/binaries/gate.scs"]).with_working_directory(root)) {
-    ok(completed) => {
-        if completed.exit_code == 1 {
-            io.write_standard_output_line("PASS no internal host or personal path")
-        } else if completed.exit_code == 0 {
-            io.write_standard_error_line("FAIL no internal host or personal path: {completed.standard_output.trim_whitespace()}")
-            success = false
-        } else {
-            io.write_standard_error_line("FAIL no internal host or personal path: git grep exit {completed.exit_code}")
-            success = false
+if full_run or command == "static" {
+    let mutable expected: list<string> = []
+    if command == "static" {
+        expected = contract.static_checks()
+    } else {
+        for name in selected_names {
+            expected.append(name)
         }
+        expected.append("self")
     }
-    error(failure) => {
-        io.write_standard_error_line("FAIL no internal host or personal path: {failure.kind}")
-        success = false
-    }
-}
-
-match process.run(process.request("git", ["grep", "-InE", "-e", "bitcrafts|BitCrafts", "--", ".", ":(exclude)tools/scripts/binaries/gate.scs"]).with_working_directory(root)) {
-    ok(completed) => {
-        if completed.exit_code == 1 {
-            io.write_standard_output_line("PASS no old product name")
-        } else if completed.exit_code == 0 {
-            io.write_standard_error_line("FAIL no old product name: {completed.standard_output.trim_whitespace()}")
-            success = false
-        } else {
-            io.write_standard_error_line("FAIL no old product name: git grep exit {completed.exit_code}")
-            success = false
-        }
-    }
-    error(failure) => {
-        io.write_standard_error_line("FAIL no old product name: {failure.kind}")
-        success = false
+    executed.append("self")
+    let self_problems = gate_self.check(base, expected, executed)
+    report_check(log_target, "self", self_problems)
+    if self_problems.length() > 0 and first_problem == "" {
+        first_problem = "self: {first_line(self_problems[0])}"
     }
 }
 
-match process.run(process.request("dotnet", ["build", "VpnManager.slnx", "-c", "Release"]).with_working_directory(root).with_environment(tool_environment)) {
-    ok(completed) => {
-        if completed.exit_code == 0 {
-            io.write_standard_output_line("PASS build")
-        } else {
-            io.write_standard_error_line("FAIL build: exit {completed.exit_code} {completed.standard_error.trim_whitespace()}")
-            success = false
-        }
-    }
-    error(failure) => {
-        io.write_standard_error_line("FAIL build: {failure.kind}")
-        success = false
-    }
-}
+let success = first_problem == ""
+let final_line = verdict.line(success, first_problem, log_target.to_string())
+append_log(log_target, final_line + "\n")
+io.write_standard_output_line(final_line)
 
-match process.run(process.request("dotnet", ["format", "VpnManager.slnx", "--verify-no-changes", "--no-restore"]).with_working_directory(root).with_environment(tool_environment)) {
-    ok(completed) => {
-        if completed.exit_code == 0 {
-            io.write_standard_output_line("PASS format")
-        } else {
-            io.write_standard_error_line("FAIL format: exit {completed.exit_code} {completed.standard_error.trim_whitespace()}")
-            success = false
-        }
-    }
-    error(failure) => {
-        io.write_standard_error_line("FAIL format: {failure.kind}")
-        success = false
-    }
-}
-
-match process.run(process.request("dotnet", ["test", "VpnManager.slnx", "-c", "Release", "--no-build"]).with_working_directory(root).with_environment(tool_environment)) {
-    ok(completed) => {
-        let output = completed.standard_output
-        if completed.exit_code == 0 and output.contains("Passed!") and not output.contains("Failed!") {
-            io.write_standard_output_line("PASS tests")
-        } else {
-            io.write_standard_error_line("FAIL tests: exit {completed.exit_code} {completed.standard_error.trim_whitespace()}")
-            success = false
-        }
-    }
-    error(failure) => {
-        io.write_standard_error_line("FAIL tests: {failure.kind}")
-        success = false
-    }
-}
-
-match process.run(process.request("reuse", ["lint"]).with_working_directory(root)) {
-    ok(completed) => {
-        if completed.exit_code == 0 {
-            io.write_standard_output_line("PASS reuse lint")
-        } else {
-            io.write_standard_error_line("FAIL reuse lint: exit {completed.exit_code} {completed.standard_error.trim_whitespace()}")
-            success = false
-        }
-    }
-    error(failure) => {
-        io.write_standard_error_line("FAIL reuse lint: {failure.kind}")
-        success = false
-    }
-}
-
-if aot_mode {
-    let publish_directory = "/tmp/vpn-manager-gate-publish"
-    match process.run(process.request("rm", ["-rf", publish_directory]).with_working_directory(root)) {
-        ok(_) => {}
-        error(failure) => {
-            io.write_standard_error_line("FAIL aot clean: {failure.kind}")
-            success = false
-        }
-    }
-
-    match process.run(process.request("dotnet", ["publish", "src/VpnManager.App/VpnManager.App.csproj", "-c", "Release", "-r", "linux-x64", "-o", publish_directory]).with_working_directory(root).with_environment(tool_environment)) {
-        ok(completed) => {
-            let mutable ilc = 0
-            for line in completed.standard_output.split("\n") {
-                if line.contains("ILC: ") {
-                    ilc = ilc + 1
-                }
+match lock_result {
+    ok(handle) => {
+        match handle.release() {
+            ok(_) => {
             }
-            if completed.exit_code == 0 and ilc == 0 {
-                io.write_standard_output_line("PASS aot publish has zero ILC lines")
-            } else {
-                io.write_standard_error_line("FAIL aot publish: exit {completed.exit_code}, {ilc} ILC lines")
-                success = false
+            error(_) => {
             }
         }
-        error(failure) => {
-            io.write_standard_error_line("FAIL aot publish: {failure.kind}")
-            success = false
-        }
     }
-
-    let helper_directory = "/tmp/vpn-manager-helper-gate-publish"
-    match process.run(process.request("rm", ["-rf", helper_directory]).with_working_directory(root)) {
-        ok(_) => {}
-        error(failure) => {
-            io.write_standard_error_line("FAIL helper aot clean: {failure.kind}")
-            success = false
-        }
-    }
-
-    match process.run(process.request("dotnet", ["publish", "src/VpnManager.Helper/VpnManager.Helper.csproj", "-c", "Release", "-r", "linux-x64", "-o", helper_directory]).with_working_directory(root).with_environment(tool_environment)) {
-        ok(completed) => {
-            let mutable helper_ilc = 0
-            for line in completed.standard_output.split("\n") {
-                if line.contains("ILC: ") {
-                    helper_ilc = helper_ilc + 1
-                }
-            }
-            if completed.exit_code == 0 and helper_ilc == 0 {
-                io.write_standard_output_line("PASS helper aot publish has zero ILC lines")
-            } else {
-                io.write_standard_error_line("FAIL helper aot publish: exit {completed.exit_code}, {helper_ilc} ILC lines")
-                success = false
-            }
-        }
-        error(failure) => {
-            io.write_standard_error_line("FAIL helper aot publish: {failure.kind}")
-            success = false
-        }
-    }
-
-    match process.run(process.request("./vpn-manager-helper", ["--self-test"]).with_working_directory(helper_directory.to_path())) {
-        ok(completed) => {
-            if completed.exit_code == 0 and completed.standard_output.contains("SELF-TEST PASS") {
-                io.write_standard_output_line("PASS helper aot self-test")
-            } else {
-                io.write_standard_error_line("FAIL helper aot self-test: exit {completed.exit_code} {completed.standard_error.trim_whitespace()}")
-                success = false
-            }
-        }
-        error(failure) => {
-            io.write_standard_error_line("FAIL helper aot self-test: {failure.kind}")
-            success = false
-        }
-    }
-
-    match process.run(process.request("./vpn-manager", ["--self-test"]).with_working_directory(publish_directory.to_path())) {
-        ok(completed) => {
-            if completed.exit_code == 0 and completed.standard_output.contains("SELF-TEST PASS") {
-                io.write_standard_output_line("PASS aot self-test")
-            } else {
-                io.write_standard_error_line("FAIL aot self-test: exit {completed.exit_code} {completed.standard_error.trim_whitespace()}")
-                success = false
-            }
-        }
-        error(failure) => {
-            io.write_standard_error_line("FAIL aot self-test: {failure.kind}")
-            success = false
-        }
+    error(_) => {
     }
 }
 
-io.write_standard_output_line(verdict.line(success))
 process.exit_with_code(verdict.code(success))

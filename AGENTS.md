@@ -5,6 +5,17 @@ exports them, and connects and disconnects through NetworkManager. The GUI never
 elevates; one fixed helper action is explicit. No private key is printed. This
 repository ships one product, not a library and not a tool.
 
+## Gates
+
+Gate profile: csharp-app + vpn
+
+The gate is `tools/scripts/binaries/gate.scs` and the only entry point. It runs
+the mandatory checks `tree`, `secrets`, `build`, `format`, `analyzers`, `tests`,
+`integration`, `aot`, `packaging`, `sbom`, `core`, `reuse`, `shellcheck`, `vpn`
+and `self`, writes `$TMPDIR/opencode/vpn-manager/logs/gate.log` and prints one
+`VERDICT` line. `bench` and `profile` are advisory. The `gate` skill holds the
+contract.
+
 ## Build and test
 
 ```sh
@@ -12,13 +23,17 @@ export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1   # Debian ships no ICU
 
 dotnet build VpnManager.slnx -c Release
 dotnet test  VpnManager.slnx -c Release --no-build
-scripts check tools/scripts/binaries/gate.scs
+scripts check --deny-warnings tools/scripts/binaries/gate.scs
 scripts run tools/scripts/binaries/gate.scs        # one VERDICT line, exit 0/1
 ```
 
-The gate checks the tracked tree, the licence metadata, the pinned core source,
-the version, the format, the build and the tests. It needs Git, `reuse` and the
-Scripts interpreter on `PATH`; it writes nothing tracked.
+The gate checks the tracked tree, the secrets, the version, the build, the
+format, the analyzers, the tests, the D-Bus integration, the AOT publish and
+self-test, the Debian packaging, the SBOM, the Core pin, `reuse`, shellcheck and
+the VPN security invariants. It needs Git, `reuse`, `shellcheck`, the Native AOT
+toolchain, `dbus-run-session` and the Scripts interpreter on `PATH`; it writes
+nothing tracked and keeps its publish and log trees under
+`$TMPDIR/opencode/vpn-manager`.
 
 ## Core
 

@@ -1,0 +1,114 @@
+# SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@pm.me>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# gate-tree — the published tree, the version surfaces and the repository hygiene.
+
+import "./repo.scs" as repo
+
+public function check(base: path, options: map<string, string>) -> list<string> {
+    let mutable problems: list<string> = []
+    let required: list<string> = [
+        "README.md",
+        "AGENTS.md",
+        "CHANGELOG.md",
+        "SECURITY.md",
+        "CONTRIBUTING.md",
+        "REUSE.toml",
+        "NOTICE",
+        "THIRD-PARTY",
+        "CORE_VERSION",
+        "CORE_COMMIT",
+        "global.json",
+        "Directory.Build.props",
+        "Directory.Packages.props",
+        "VpnManager.slnx",
+        "LICENSE",
+        "LICENSES/GPL-3.0-or-later.txt",
+        "src/VpnManager.Core/VpnManager.Core.csproj",
+        "src/VpnManager.App/VpnManager.App.csproj",
+        "src/VpnManager.Helper/VpnManager.Helper.csproj",
+        "tests/VpnManager.Core.Tests/VpnManager.Core.Tests.csproj",
+        "tests/VpnManager.App.Tests/VpnManager.App.Tests.csproj",
+        "tests/VpnManager.Helper.Tests/VpnManager.Helper.Tests.csproj",
+        "tools/scripts/binaries/gate.scs",
+        "tools/scripts/binaries/core-dependency.scs",
+        "tools/scripts/modules/contract.scs",
+        "tools/scripts/modules/gate-tree.scs",
+        "tools/scripts/modules/gate-self.scs",
+        "tools/scripts/modules/repo.scs",
+        "packaging/debian/control",
+        "packaging/build-deb.sh",
+        "packaging/DEPENDENCIES",
+        "packaging/vpn-manager-dependencies.spdx",
+        "tools/sbom.scs",
+    ]
+    for relative in required {
+        if not repo.exists(base, relative) {
+            problems.append("missing {relative}")
+        }
+    }
+
+    match repo.git_files(base) {
+        ok(files) => {
+            let allowed_root_markdown = ["README.md", "AGENTS.md", "CHANGELOG.md", "SECURITY.md", "CONTRIBUTING.md"]
+            let mutable agents = 0
+            for raw in files {
+                let file = raw.trim_whitespace()
+                if file.ends_with(".md") and not file.contains("/") and not allowed_root_markdown.contains(file) {
+                    problems.append("unexpected root markdown: {file}")
+                }
+                if file == "AGENTS.md" {
+                    agents += 1
+                }
+                if file.starts_with("bin/") or file.starts_with("obj/") or file.starts_with("TestResults/") or file.starts_with("artifacts/") or file.ends_with(".deb") {
+                    problems.append("tracked build output: {file}")
+                }
+            }
+            if agents != 1 {
+                problems.append("expected one root AGENTS.md, found {agents}")
+            }
+        }
+        error(reason) => {
+            problems.append(reason)
+        }
+    }
+
+    let props = repo.read_text(base, "Directory.Build.props")
+    if not props.contains(">0.1.0</VersionPrefix>") {
+        problems.append("Directory.Build.props does not carry VersionPrefix 0.1.0")
+    }
+    let changelog = repo.read_text(base, "CHANGELOG.md")
+    if not changelog.contains("## [0.1.0]") {
+        problems.append("CHANGELOG.md does not carry the 0.1.0 release")
+    }
+
+    for relative in ["docs", ".agents", ".opencode", ".vscode", "vendor"] {
+        match repo.git(base, ["ls-files", "--", relative], repo.tool_environment()) {
+            ok(completed) => {
+                if completed.standard_output.trim_whitespace() != "" {
+                    problems.append("local or vendored tree: {relative}")
+                }
+            }
+            error(failure) => {
+                problems.append("git ls-files {relative}: {failure.kind}")
+            }
+        }
+    }
+
+    for problem in repo.absent_problems(
+        base,
+        "internal host or personal path",
+        ["/home/", "/srv/github", "old-archive-do-not-read"],
+        ["."],
+        repo.tool_environment()) {
+        problems.append(problem)
+    }
+    for problem in repo.absent_problems(
+        base,
+        "old product name",
+        ["bitcrafts|BitCrafts"],
+        ["."],
+        repo.tool_environment()) {
+        problems.append(problem)
+    }
+    return problems
+}
