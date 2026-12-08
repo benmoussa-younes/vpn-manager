@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@pm.me>
+# SPDX-License-Identifier: GPL-3.0-or-later
+# sbom — render the dependency manifest as an SPDX 2.3 document.
+
+public function render(manifest: string) -> result<string, string> {
+    let mutable packages: list<string> = []
+    for line in manifest.split("\n") {
+        let trimmed = line.trim_whitespace()
+        if trimmed == "" or trimmed.starts_with("#") {
+            continue
+        }
+        let fields = trimmed.split("\t")
+        if fields.length() != 4 {
+            return error("DEPENDENCIES: expected name, version, licence and source separated by tabs")
+        }
+        let name = fields[0]
+        let version = fields[1]
+        let licence = fields[2]
+        let source = fields[3]
+        packages.append("PackageName: {name}\nSPDXID: SPDXRef-Package-{name}\nPackageVersion: {version}\nPackageSupplier: Organization: {name}\nPackageDownloadLocation: {source}\nFilesAnalyzed: false\nPackageLicenseConcluded: {licence}\nPackageLicenseDeclared: {licence}\nPackageCopyrightText: NOASSERTION")
+    }
+    if packages.length() == 0 {
+        return error("DEPENDENCIES: no dependency declared")
+    }
+    let header = "SPDXVersion: SPDX-2.3\nDataLicense: CC0-1.0\nSPDXID: SPDXRef-DOCUMENT\nDocumentName: vpn-manager-dependencies\nDocumentNamespace: https://github.com/benmoussa-younes/vpn-manager/sbom/dependencies\nCreator: Tool: vpn-manager-sbom\nCreated: 2026-12-08T00:00:00Z"
+    let body = packages.join("\n\n")
+    return ok("{header}\n\n{body}\n")
+}
