@@ -50,7 +50,8 @@ and this project adheres to
   validates the content.
 - The application tests are split into one-behaviour cases; the operation
   journal covers connect, disconnect, save, rename and policy; the D-Bus waits
-  are condition waits.
+  are condition waits. The shell command ids (`toggle`, `paste`, `export`,
+  `backup`, `editor.addPeer`, `editor.generate`) are covered.
 
 ### Fixed
 

@@ -241,6 +241,115 @@ public sealed class TunnelListViewTests
         });
     }
 
+    [Fact]
+    public async Task The_toggle_command_raises_the_toggle_intent()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+            view.ShowTunnels([Row("wg0", "Up")], "wg0");
+            string? toggled = null;
+            view.ToggleRequested += name => toggled = name;
+
+            view.HandleCommand("toggle");
+
+            Assert.Equal("wg0", toggled);
+        });
+    }
+
+    [Fact]
+    public async Task The_paste_command_raises_the_pasted_profile()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+            host.ClipboardService.Text = AppTestData.SampleConfig;
+            string? pasted = null;
+            view.ProfileTextPasted += text => pasted = text;
+
+            view.HandleCommand("paste");
+
+            Assert.Equal(AppTestData.SampleConfig, pasted);
+        });
+    }
+
+    [Fact]
+    public async Task The_export_command_raises_the_export_path()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+            view.ShowTunnels([Row("wg0", "Up")], "wg0");
+            host.FilesService.Save = "/tmp/exported.conf";
+            string? exported = null;
+            view.ExportRequested += path => exported = path;
+
+            view.HandleCommand("export");
+
+            Assert.Equal("/tmp/exported.conf", exported);
+        });
+    }
+
+    [Fact]
+    public async Task The_backup_command_raises_the_backup_path()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+            host.FilesService.Save = "/tmp/state.json";
+            string? backedUp = null;
+            view.StateBackupRequested += path => backedUp = path;
+
+            view.HandleCommand("backup");
+
+            Assert.Equal("/tmp/state.json", backedUp);
+        });
+    }
+
+    [Fact]
+    public async Task The_editor_add_peer_command_raises_the_intent()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+            view.ShowEditor(Snapshot());
+            var added = 0;
+            view.EditorPeerAddRequested += () => added++;
+
+            view.HandleCommand("editor.addPeer");
+
+            Assert.Equal(1, added);
+        });
+    }
+
+    [Fact]
+    public async Task The_editor_generate_command_raises_the_intent()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+            view.ShowEditor(Snapshot());
+            var generated = 0;
+            view.EditorKeyPairRequested += () => generated++;
+
+            view.HandleCommand("editor.generate");
+
+            Assert.Equal(1, generated);
+        });
+    }
+
     private static EditorSnapshot Snapshot() => new(
         "Edit tunnel",
         IsNew: false,
