@@ -40,7 +40,7 @@ public sealed class DbusIntegrationTests
         Assert.True(await dbus.TryStartAsync(lifetime.Token));
 
         var version = await CallAsync("Version");
-        Assert.Contains("0.1.0", version, StringComparison.Ordinal);
+        Assert.Equal(Program.Version, version);
 
         var status = await CallAsync("GetStatus");
         Assert.Contains("wg0", status, StringComparison.Ordinal);
@@ -123,7 +123,7 @@ public sealed class DbusIntegrationTests
         Assert.Contains(VpnManagerDbusService.ErrorName, malformed.Error, StringComparison.Ordinal);
 
         var version = await CallAsync("Version");
-        Assert.Contains("0.1.0", version, StringComparison.Ordinal);
+        Assert.Equal(Program.Version, version);
     }
 
     [Fact]
@@ -158,7 +158,7 @@ public sealed class DbusIntegrationTests
         Assert.False(await second.TryStartAsync(lifetime.Token));
 
         var version = await CallAsync("Version");
-        Assert.Contains("0.1.0", version, StringComparison.Ordinal);
+        Assert.Equal(Program.Version, version);
     }
 
     [Fact]
