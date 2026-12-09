@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Core.Diagnostics;
 using Tmds.DBus.Protocol;
 using VpnManager.App.DBus;
 using VpnManager.App.Notifications;
@@ -111,7 +112,8 @@ public sealed class DbusIntegrationTests
             new FakeStateStore(),
             new FakeNetworkManager(),
             "alice");
-        await using var dbus = new VpnManagerDbusService(service, "/tmp/vpn-manager-dbus-tests");
+        var logger = new FakeLogger();
+        await using var dbus = new VpnManagerDbusService(service, "/tmp/vpn-manager-dbus-tests", logger);
         using var lifetime = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         Assert.True(await dbus.TryStartAsync(lifetime.Token));
 
@@ -121,9 +123,39 @@ public sealed class DbusIntegrationTests
 
         Assert.NotEqual(0, malformed.ExitCode);
         Assert.Contains(VpnManagerDbusService.ErrorName, malformed.Error, StringComparison.Ordinal);
+        Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Error);
 
         var version = await CallAsync("Version");
         Assert.Contains(Program.Version, version, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_unexpected_status_failure_is_a_typed_error_and_is_logged()
+    {
+        Assert.SkipUnless(
+            Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 },
+            "No session D-Bus address; run under dbus-run-session.");
+
+        var store = new FakeConfigStore { ThrowOnList = true };
+        var logger = new FakeLogger();
+        var service = new TunnelService(
+            store,
+            new FakeRuntimeInspector(),
+            TunnelScope.User,
+            new FakeStateStore(),
+            new FakeNetworkManager(),
+            "alice",
+            importDirectory: Path.Combine(Path.GetTempPath(), "vpn-manager-dbus-tests"));
+        await using var dbus = new VpnManagerDbusService(service, store.ConfigDirectory, logger);
+        using var lifetime = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        Assert.True(await dbus.TryStartAsync(lifetime.Token));
+
+        var (exitCode, _, error) = await RunAsync("GetStatus");
+
+        Assert.NotEqual(0, exitCode);
+        Assert.Contains("The status could not be read.", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("simulated profile listing failure", error, StringComparison.Ordinal);
+        Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Error);
     }
 
     [Fact]

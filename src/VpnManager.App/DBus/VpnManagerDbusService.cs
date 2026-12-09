@@ -1,4 +1,5 @@
 using System.Text;
+using Core.Diagnostics;
 using Core.Results;
 using Tmds.DBus.Protocol;
 using VpnManager.App.Cli;
@@ -36,16 +37,21 @@ internal sealed class VpnManagerDbusService : IPathMethodHandler, IAsyncDisposab
 
     private readonly TunnelService _service;
     private readonly CliRunner _cli;
+    private readonly IApplicationLogger? _logger;
     private DBusConnection? _connection;
     private Task<Exception?>? _disconnected;
 
-    internal VpnManagerDbusService(TunnelService service, string configDirectory)
+    internal VpnManagerDbusService(
+        TunnelService service,
+        string configDirectory,
+        IApplicationLogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentException.ThrowIfNullOrWhiteSpace(configDirectory);
 
         _service = service;
-        _cli = new CliRunner(service, configDirectory);
+        _logger = logger;
+        _cli = new CliRunner(service, configDirectory, logger: logger);
     }
 
     /// <inheritdoc />
@@ -104,7 +110,10 @@ internal sealed class VpnManagerDbusService : IPathMethodHandler, IAsyncDisposab
             // A body that does not match the signature, or any unexpected
             // failure, must answer with an error instead of tearing the session
             // service down: one bad call would otherwise stop every client.
-            TryReplyError(context, exception);
+            _logger?.Log(
+                LogLevel.Error,
+                $"dbus.{context.Request.MemberAsString ?? "unknown"}: {exception.GetType().Name}: {exception.Message}");
+            TryReplyError(context);
         }
     }
 
@@ -124,16 +133,16 @@ internal sealed class VpnManagerDbusService : IPathMethodHandler, IAsyncDisposab
         switch (member)
         {
             case "GetStatus":
-                ReplyResult(context, await StatusJsonAsync(context.RequestAborted).ConfigureAwait(false));
+                ReplyResult(context, await StatusJsonAsync(context.RequestAborted).ConfigureAwait(false), "status");
                 return;
             case "Version":
                 Reply(context, Program.Version);
                 return;
             case "Connect":
-                ReplyResult(context, await _service.StartAsync(reader.ReadString(), context.RequestAborted).ConfigureAwait(false));
+                ReplyResult(context, await _service.StartAsync(reader.ReadString(), context.RequestAborted).ConfigureAwait(false), "connect");
                 return;
             case "Disconnect":
-                ReplyResult(context, await _service.StopAsync(reader.ReadString(), context.RequestAborted).ConfigureAwait(false));
+                ReplyResult(context, await _service.StopAsync(reader.ReadString(), context.RequestAborted).ConfigureAwait(false), "disconnect");
                 return;
             case "SetPolicy":
                 ReplyResult(context, await SetPolicyAsync(
@@ -141,7 +150,7 @@ internal sealed class VpnManagerDbusService : IPathMethodHandler, IAsyncDisposab
                     reader.ReadBool(),
                     reader.ReadString(),
                     reader.ReadString(),
-                    context.RequestAborted).ConfigureAwait(false));
+                    context.RequestAborted).ConfigureAwait(false), "policy");
                 return;
             default:
                 context.ReplyUnknownMethodError();
@@ -188,7 +197,7 @@ internal sealed class VpnManagerDbusService : IPathMethodHandler, IAsyncDisposab
             : Result<string>.Failure(result.Error);
     }
 
-    private static void ReplyResult(MethodContext context, Result<string> result)
+    private void ReplyResult(MethodContext context, Result<string> result, string operation)
     {
         if (result.TryGetValue(out var value))
         {
@@ -196,14 +205,15 @@ internal sealed class VpnManagerDbusService : IPathMethodHandler, IAsyncDisposab
             return;
         }
 
+        _logger?.Log(LogLevel.Warning, $"dbus.{operation} failed: {result.Error.Code}");
         context.ReplyError(ErrorName, result.Error.Message);
     }
 
-    private static void TryReplyError(MethodContext context, Exception exception)
+    private static void TryReplyError(MethodContext context)
     {
         try
         {
-            context.ReplyError(ErrorName, exception.Message);
+            context.ReplyError(ErrorName, "The operation failed.");
         }
         catch (Exception)
         {

@@ -1,3 +1,5 @@
+using Core.Diagnostics;
+using Core.Results;
 using VpnManager.App.Cli;
 using VpnManager.App.Tests.Fakes;
 using VpnManager.Core.Model;
@@ -140,12 +142,53 @@ public sealed class CliRunnerTests
         Assert.Contains("read-only", output.ToString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task An_expected_cli_failure_is_logged_with_its_code()
+    {
+        var logger = new FakeLogger();
+        var store = new FakeConfigStore
+        {
+            ListError = new CoreError("config.list", "the profile list could not be read"),
+        };
+        var runtime = new FakeRuntimeInspector
+        {
+            NamesError = new CoreError("wg.list", "the WireGuard interfaces could not be read"),
+        };
+        var (runner, _, _, _) = CreateRunner(withConnection: false, store: store, runtime: runtime, logger: logger);
+        using var output = new StringWriter();
+
+        var code = await runner.RunAsync(new CliOptions(CliCommand.Status, Json: false), output, TextWriter.Null);
+
+        Assert.Equal(1, code);
+        Assert.Contains(
+            logger.Entries,
+            entry => entry.Level == LogLevel.Warning && entry.Message.Contains("config.list", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task An_unexpected_cli_failure_is_logged_without_printing_the_raw_message()
+    {
+        var logger = new FakeLogger();
+        var store = new FakeConfigStore { ThrowOnList = true };
+        var (runner, _, _, _) = CreateRunner(withConnection: false, store: store, logger: logger);
+        using var output = new StringWriter();
+
+        var code = await runner.RunAsync(new CliOptions(CliCommand.Status, Json: false), output, TextWriter.Null);
+
+        Assert.Equal(1, code);
+        Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Error);
+        Assert.DoesNotContain("simulated profile listing failure", output.ToString(), StringComparison.Ordinal);
+    }
+
     private static (CliRunner Runner, FakeRootActions RootActions, FakeNetworkManager NetworkManager, FakeStateStore State) CreateRunner(
         bool withConnection,
         bool rootAvailable = false,
-        bool readOnly = false)
+        bool readOnly = false,
+        FakeConfigStore? store = null,
+        FakeRuntimeInspector? runtime = null,
+        FakeLogger? logger = null)
     {
-        var store = new FakeConfigStore();
+        store ??= new FakeConfigStore();
         store.Files["wg0"] = AppTestData.SampleConfig;
         var state = new FakeStateStore();
         var networkManager = new FakeNetworkManager();
@@ -156,13 +199,13 @@ public sealed class CliRunnerTests
 
         var service = new TunnelService(
             store,
-            new FakeRuntimeInspector(),
+            runtime ?? new FakeRuntimeInspector(),
             TunnelScope.User,
             state,
             networkManager,
             "alice",
             importDirectory: Path.Combine(Path.GetTempPath(), "vpn-manager-cli-tests"));
         var rootActions = new FakeRootActions { Available = rootAvailable };
-        return (new CliRunner(service, store.ConfigDirectory, rootActions, readOnly), rootActions, networkManager, state);
+        return (new CliRunner(service, store.ConfigDirectory, rootActions, readOnly, logger), rootActions, networkManager, state);
     }
 }
