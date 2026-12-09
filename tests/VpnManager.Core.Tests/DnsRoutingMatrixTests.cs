@@ -35,7 +35,7 @@ public sealed class DnsRoutingMatrixTests
     }
 
     [Fact]
-    public async Task A_full_route_with_system_dns_clears_the_profile_dns()
+    public async Task A_full_route_with_system_dns_applies_the_system_mode()
     {
         var context = Build(FullConfig);
 
@@ -80,7 +80,7 @@ public sealed class DnsRoutingMatrixTests
     }
 
     [Fact]
-    public async Task A_split_route_with_system_dns_clears_the_profile_dns()
+    public async Task A_split_route_with_system_dns_applies_the_system_mode()
     {
         var context = Build(SplitConfig);
 
