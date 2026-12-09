@@ -341,7 +341,11 @@ public sealed class ApplicationTests
 
             var composition = new CompositionRoot(host, profiles);
             Assert.Equal(profiles, composition.Store.ConfigDirectory);
-            Assert.StartsWith(host.Paths.StateDirectory, host.Paths.StateFile("state.json"), StringComparison.Ordinal);
+            var stateFile = host.Paths.StateFile("state.json");
+            Assert.Equal("state.json", Path.GetFileName(stateFile));
+            Assert.Equal(
+                Path.TrimEndingDirectorySeparator(host.Paths.StateDirectory),
+                Path.GetDirectoryName(stateFile));
         }
         finally
         {

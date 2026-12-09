@@ -32,6 +32,31 @@ and this project adheres to
   rejects a linked worktree, any other origin, a moved tag, a wrong commit and a
   dirty clone; the gate runs it before the build.
 
+### Fixed
+
+- Closing no longer quits with a tunnel still up: a failed profile list or a
+  failed disconnect keeps the window open, shows the error and records it.
+- Restoring the application state reloads the tunnel list; the presenter owns
+  the backup and the restore.
+- The CLI and the session D-Bus service write expected and unexpected failures
+  to the application log and the crash log; a D-Bus error no longer carries the
+  raw exception text.
+- The application log redacts secret-shaped text before the sink, editor
+  failures are logged, and a notification failure is recorded.
+- The operation journal carries typed operation names and records failures as
+  well as successes.
+- A failing shell disposal still shuts down the host and the desktop and flushes
+  the journal.
+- The D-Bus integration suite runs on a private bus, and a plain `dotnet test`
+  skips it instead of using the ambient session bus.
+
+### Removed
+
+- The unused application reconnect path, its policy, the physical-link reader
+  and their tests; NetworkManager's autoconnect remains the reconnect policy.
+- The dead product logger under `VpnManager.Core.Logging`; the product uses
+  `Core.Diagnostics`.
+
 ## [0.1.0] - 2026-11-22
 
 The first release of VPN Manager: a per-user WireGuard client for Debian GNOME,

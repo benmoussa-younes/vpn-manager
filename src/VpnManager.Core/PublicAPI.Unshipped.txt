@@ -473,8 +473,6 @@ VpnManager.Core.Runtime.IDnsStateReader
 VpnManager.Core.Runtime.IDnsStateReader.ReadAsync(string! interfaceName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Core.Results.Result<VpnManager.Core.Runtime.DnsState!>>!
 VpnManager.Core.Runtime.INetworkCounterReader
 VpnManager.Core.Runtime.INetworkCounterReader.Read(string! interfaceName) -> Core.Results.Result<VpnManager.Core.Runtime.NetworkCounters!>
-VpnManager.Core.Runtime.IPhysicalLinkReader
-VpnManager.Core.Runtime.IPhysicalLinkReader.Read() -> VpnManager.Core.Runtime.PhysicalLink?
 VpnManager.Core.Runtime.IRoutingPrerequisiteReader
 VpnManager.Core.Runtime.IRoutingPrerequisiteReader.Read() -> VpnManager.Core.Runtime.RoutingPrerequisite?
 VpnManager.Core.Runtime.IWireGuardCommandRunner
@@ -496,20 +494,6 @@ VpnManager.Core.Runtime.NetworkCounters.ReceivedBytes.get -> long
 VpnManager.Core.Runtime.NetworkCounters.ReceivedBytes.init -> void
 VpnManager.Core.Runtime.NetworkCounters.SentBytes.get -> long
 VpnManager.Core.Runtime.NetworkCounters.SentBytes.init -> void
-VpnManager.Core.Runtime.PhysicalLink
-VpnManager.Core.Runtime.PhysicalLink.<Clone>$() -> VpnManager.Core.Runtime.PhysicalLink!
-VpnManager.Core.Runtime.PhysicalLink.Deconstruct(out string! Interface, out string! Gateway) -> void
-VpnManager.Core.Runtime.PhysicalLink.Equals(VpnManager.Core.Runtime.PhysicalLink? other) -> bool
-VpnManager.Core.Runtime.PhysicalLink.Gateway.get -> string!
-VpnManager.Core.Runtime.PhysicalLink.Gateway.init -> void
-VpnManager.Core.Runtime.PhysicalLink.Interface.get -> string!
-VpnManager.Core.Runtime.PhysicalLink.Interface.init -> void
-VpnManager.Core.Runtime.PhysicalLink.Key.get -> string!
-VpnManager.Core.Runtime.PhysicalLink.PhysicalLink(string! Interface, string! Gateway) -> void
-VpnManager.Core.Runtime.ProcNetRouteParser
-VpnManager.Core.Runtime.ProcNetRoutePhysicalLinkReader
-VpnManager.Core.Runtime.ProcNetRoutePhysicalLinkReader.ProcNetRoutePhysicalLinkReader(VpnManager.Core.Storage.IConfigFileSystem! fileSystem, string! path = "/proc/net/route") -> void
-VpnManager.Core.Runtime.ProcNetRoutePhysicalLinkReader.Read() -> VpnManager.Core.Runtime.PhysicalLink?
 VpnManager.Core.Runtime.ProcRoutingPrerequisiteReader
 VpnManager.Core.Runtime.ProcRoutingPrerequisiteReader.ProcRoutingPrerequisiteReader(VpnManager.Core.Storage.IConfigFileSystem! fileSystem) -> void
 VpnManager.Core.Runtime.ProcRoutingPrerequisiteReader.Read() -> VpnManager.Core.Runtime.RoutingPrerequisite?
@@ -836,9 +820,6 @@ override VpnManager.Core.Runtime.DnsState.ToString() -> string!
 override VpnManager.Core.Runtime.NetworkCounters.Equals(object? obj) -> bool
 override VpnManager.Core.Runtime.NetworkCounters.GetHashCode() -> int
 override VpnManager.Core.Runtime.NetworkCounters.ToString() -> string!
-override VpnManager.Core.Runtime.PhysicalLink.Equals(object? obj) -> bool
-override VpnManager.Core.Runtime.PhysicalLink.GetHashCode() -> int
-override VpnManager.Core.Runtime.PhysicalLink.ToString() -> string!
 override VpnManager.Core.Runtime.RoutingPrerequisite.Equals(object? obj) -> bool
 override VpnManager.Core.Runtime.RoutingPrerequisite.GetHashCode() -> int
 override VpnManager.Core.Runtime.RoutingPrerequisite.ToString() -> string!
@@ -944,9 +925,6 @@ static VpnManager.Core.Runtime.Ipv6Host.HasGlobalAddress(VpnManager.Core.Storage
 static VpnManager.Core.Runtime.Ipv6Host.TryHasGlobalAddress(string? text) -> bool
 static VpnManager.Core.Runtime.NetworkCounters.operator !=(VpnManager.Core.Runtime.NetworkCounters? left, VpnManager.Core.Runtime.NetworkCounters? right) -> bool
 static VpnManager.Core.Runtime.NetworkCounters.operator ==(VpnManager.Core.Runtime.NetworkCounters? left, VpnManager.Core.Runtime.NetworkCounters? right) -> bool
-static VpnManager.Core.Runtime.PhysicalLink.operator !=(VpnManager.Core.Runtime.PhysicalLink? left, VpnManager.Core.Runtime.PhysicalLink? right) -> bool
-static VpnManager.Core.Runtime.PhysicalLink.operator ==(VpnManager.Core.Runtime.PhysicalLink? left, VpnManager.Core.Runtime.PhysicalLink? right) -> bool
-static VpnManager.Core.Runtime.ProcNetRouteParser.TryReadDefaultRoute(string? text, out VpnManager.Core.Runtime.PhysicalLink! link) -> bool
 static VpnManager.Core.Runtime.ResolvectlOutputParser.TryParse(string? text, out VpnManager.Core.Runtime.DnsState! state) -> bool
 static VpnManager.Core.Runtime.RoutingPrerequisite.operator !=(VpnManager.Core.Runtime.RoutingPrerequisite? left, VpnManager.Core.Runtime.RoutingPrerequisite? right) -> bool
 static VpnManager.Core.Runtime.RoutingPrerequisite.operator ==(VpnManager.Core.Runtime.RoutingPrerequisite? left, VpnManager.Core.Runtime.RoutingPrerequisite? right) -> bool
