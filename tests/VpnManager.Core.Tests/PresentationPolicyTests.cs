@@ -66,6 +66,7 @@ public sealed class PresentationPolicyTests
 
         Assert.Equal("wg0", presenter.SelectedTunnel);
         Assert.Equal("wg0", view.RestoredSelection);
+        Assert.Equal("wg0", view.Editor?.Name);
     }
 
     [Fact]
@@ -81,6 +82,7 @@ public sealed class PresentationPolicyTests
 
         Assert.Equal("wg1", presenter.SelectedTunnel);
         Assert.Null(view.RestoredSelection);
+        Assert.Equal("wg1", view.Editor?.Name);
     }
 
     [Fact]

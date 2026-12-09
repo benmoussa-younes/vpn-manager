@@ -120,6 +120,8 @@ public sealed class MasterDetailIntegrationTests
 
             Assert.Equal(0, view.TunnelList.SelectedIndex);
             Assert.Equal(1, host.DialogsService.SavePrompts);
+            Assert.Empty(view.EditorErrors);
+            Assert.Contains(store.Writes, write => write.Content.Contains("10.10.0.20/32", StringComparison.Ordinal));
         });
     }
 
@@ -212,6 +214,7 @@ public sealed class MasterDetailIntegrationTests
 
             view.TunnelList.SelectedIndex = 1;
             Dispatcher.UIThread.RunJobs();
+            await (presenter.PendingOperation ?? Task.CompletedTask);
 
             Assert.Equal(0, view.TunnelList.SelectedIndex);
         });

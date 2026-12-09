@@ -57,7 +57,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
     private readonly StackPanel _rightColumn;
     private bool _wideLayout = true;
     private readonly List<string> _rowNames = [];
-    private readonly Dictionary<string, string> _tunnelStates = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (TextBlock Down, TextBlock Up)> _rowTransfers = new(StringComparer.Ordinal);
     private IApplicationHost? _host;
     private IFilePicker? _picker;
@@ -94,13 +93,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         _editor.KeyPairRequested += () => EditorKeyPairRequested?.Invoke();
         _editor.Changed += () => MarkDirty(true);
         _editor.IsVisible = false;
-        _policyView.Changed += () =>
-        {
-            if (!_readOnly)
-            {
-                PolicySubmitted?.Invoke(_policyView.ReadInput());
-            }
-        };
+        _policyView.Changed += () => PolicySubmitted?.Invoke(_policyView.ReadInput());
         _policyView.IsVisible = false;
 
         _displayName.LostFocus += (_, _) => CommitDisplayName();
@@ -477,13 +470,11 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         {
             _tunnelList.Items.Clear();
             _rowNames.Clear();
-            _tunnelStates.Clear();
             _rowTransfers.Clear();
 
             foreach (var tunnel in tunnels)
             {
                 _rowNames.Add(tunnel.Name);
-                _tunnelStates[tunnel.Name] = tunnel.State;
                 _tunnelList.Items.Add(BuildTunnelRow(tunnel));
             }
 
@@ -617,9 +608,14 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         _policyView.IsVisible = false;
     }
 
+    internal List<string> EditorErrors { get; } = [];
+
     /// <inheritdoc />
-    public void SetEditorError(string fieldKey, string message) =>
+    public void SetEditorError(string fieldKey, string message)
+    {
+        EditorErrors.Add($"{fieldKey}|{message}");
         _editor?.SetEditorError(fieldKey, message);
+    }
 
     /// <inheritdoc />
     public void SetStatus(string message)
@@ -982,12 +978,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         }
 
         SetError("Select a tunnel first.");
-    }
-
-    private string? SelectedState()
-    {
-        var name = CurrentSelection();
-        return name is not null && _tunnelStates.TryGetValue(name, out var state) ? state : null;
     }
 
     private string? CurrentSelection()

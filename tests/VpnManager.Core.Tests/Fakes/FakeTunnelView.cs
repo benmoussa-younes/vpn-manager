@@ -296,8 +296,24 @@ internal sealed class FakeTunnelView : ITunnelListView
 
     internal SavePromptChoice SavePromptAnswer { get; set; } = SavePromptChoice.Discard;
 
-    public Task<SavePromptChoice> ConfirmSaveAsync(string tunnelName, CancellationToken cancellationToken = default) =>
-        Task.FromResult(SavePromptAnswer);
+    public Task<SavePromptChoice> ConfirmSaveAsync(string tunnelName, CancellationToken cancellationToken = default)
+    {
+        if (SavePromptAnswer == SavePromptChoice.Save && Editor is { } editor)
+        {
+            SaveRequested?.Invoke(new EditorInput(
+                editor.Name,
+                string.Empty,
+                editor.Addresses,
+                editor.Dns,
+                editor.ListenPort,
+                editor.Mtu,
+                editor.Table,
+                editor.RoutingMode,
+                editor.Peers));
+        }
+
+        return Task.FromResult(SavePromptAnswer);
+    }
 
     private void RecordPeer(EditorPeerInput peer)
     {
