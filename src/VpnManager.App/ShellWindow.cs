@@ -3,7 +3,6 @@ using Avalonia.Platform;
 using Core.Diagnostics;
 using Core.Mvp.Models;
 using Core.Platform.Linux;
-using Core.Results;
 using Core.Mvp.Presentation;
 using Core.Mvp.Services;
 using Core.UI.Chrome;
