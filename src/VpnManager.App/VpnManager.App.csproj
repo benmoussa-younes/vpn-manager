@@ -6,8 +6,9 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <PublishAot>true</PublishAot>
     <StripSymbols>true</StripSymbols>
-    <OptimizationPreference>Size</OptimizationPreference>
-    <StackTraceSupport>false</StackTraceSupport>
+    <OptimizationPreference>Speed</OptimizationPreference>
+    <UseSizeOptimizedLinq>false</UseSizeOptimizedLinq>
+    <IlcDehydrate>false</IlcDehydrate>
     <DebuggerSupport>false</DebuggerSupport>
     <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
     <!-- WHY: the shipped app targets x86-64-v3 (AVX2, BMI2, FMA; Haswell
