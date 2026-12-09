@@ -59,11 +59,8 @@ action goes through the fixed polkit helper.
 |---|---|
 | ![A selected imported profile: the sidebar, the read-only pane, the one action row, the bandwidth card and the policy card](assets/screenshots/master-detail.png) | ![The new tunnel form](assets/screenshots/new-tunnel.png) |
 
-| Preferences | About |
-|---|---|
-| ![The appearance preferences](assets/screenshots/preferences.png) | ![The About dialog](assets/screenshots/about.png) |
-
-The endpoint, the public keys and the machine name are blurred.
+No private key is displayed; the endpoint and the public keys are the ones the
+provider issued for the test device.
 
 ## What it is not
 
