@@ -30,9 +30,9 @@ mkdir -p "$pkg/DEBIAN" "$pkg/usr/lib/vpn-manager" "$pkg/usr/bin" \
     "$pkg/usr/share/lintian/overrides"
 
 dotnet publish "$repo/src/VpnManager.App/VpnManager.App.csproj" \
-    -c Release -r linux-x64 -o "$pkg/usr/lib/vpn-manager"
+    -c Release -r linux-x64 -p:DebugType=none -o "$pkg/usr/lib/vpn-manager"
 dotnet publish "$repo/src/VpnManager.Helper/VpnManager.Helper.csproj" \
-    -c Release -r linux-x64 -o "$pkg/usr/lib/vpn-manager"
+    -c Release -r linux-x64 -p:DebugType=none -o "$pkg/usr/lib/vpn-manager"
 
 find "$pkg/usr/lib/vpn-manager" -type f \( -name '*.dbg' -o -name '*.pdb' -o -name '*.xml' \) -delete
 if command -v strip >/dev/null 2>&1; then
