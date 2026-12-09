@@ -9,7 +9,6 @@ using Core.Mvp.Composition;
 using Core.Mvp.Presentation;
 using Core.Mvp.Services;
 using Core.Mvp.Views;
-using Core.Diagnostics;
 using Core.Results;
 using VpnManager.App.Controls;
 using VpnManager.Core.Model;
@@ -369,9 +368,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         Publish();
     }
 
-    /// <summary>Gets or sets the diagnostic log, when the shell provides one.</summary>
-    internal IApplicationLogger? Logger { get; set; }
-
     /// <summary>
     /// Routes a shell command id (toolbar or primary menu) to the intent it
     /// names. The shell raises ids; the content maps them to the semantic events.
@@ -666,9 +662,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
             return;
         }
 
-        // Errors are transient toasts in the corner, not a persistent banner, so
-        // the diagnostic log is where a failure stays readable after the toast.
-        Logger?.Log(LogLevel.Warning, message);
         _host.Notifications.Toast(message, MessageSeverity.Error);
     }
 

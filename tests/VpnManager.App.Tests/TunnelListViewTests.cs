@@ -2,7 +2,6 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Core.Diagnostics;
 using Core.Mvp.Services;
 using VpnManager.App.Tests.Fakes;
 using VpnManager.App.Views;
@@ -214,21 +213,16 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
-    public async Task AnErrorIsWrittenToTheApplicationLog()
+    public async Task An_error_is_shown_as_a_toast()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
             var host = new FakeApplicationHost();
-            var logger = new FakeLogger();
-            var view = new TunnelListView { Logger = logger };
+            var view = new TunnelListView();
             view.AttachHost(host);
 
             view.SetError("nmcli failed with exit code 4");
 
-            Assert.Contains(
-                logger.Entries,
-                entry => entry.Level == LogLevel.Warning
-                    && entry.Message.Contains("nmcli failed", StringComparison.Ordinal));
             Assert.Contains(host.NotificationsService.Toasts, toast => toast.Severity == MessageSeverity.Error);
         });
     }

@@ -128,6 +128,9 @@ internal sealed class FakeWireGuardConfigStore : IWireGuardConfigStore
     /// <summary>When set, the listing fails with this error.</summary>
     internal CoreError? ListError { get; set; }
 
+    /// <summary>When set, the listing throws instead of returning a result.</summary>
+    internal bool ThrowOnList { get; set; }
+
     /// <summary>When set, the existence check fails with this error.</summary>
     internal CoreError? ExistsError { get; set; }
 
@@ -145,9 +148,17 @@ internal sealed class FakeWireGuardConfigStore : IWireGuardConfigStore
 
     public string GetConfigPath(string name) => Path.Combine(ConfigDirectory, string.Concat(name, ".conf"));
 
-    public Result<IReadOnlyList<string>> ListTunnelNames() => ListError is null
-        ? Result<IReadOnlyList<string>>.Success(Files.Keys.OrderBy(name => name, StringComparer.Ordinal).ToArray())
-        : Result<IReadOnlyList<string>>.Failure(ListError);
+    public Result<IReadOnlyList<string>> ListTunnelNames()
+    {
+        if (ThrowOnList)
+        {
+            throw new InvalidOperationException("simulated profile listing failure");
+        }
+
+        return ListError is null
+            ? Result<IReadOnlyList<string>>.Success(Files.Keys.OrderBy(name => name, StringComparer.Ordinal).ToArray())
+            : Result<IReadOnlyList<string>>.Failure(ListError);
+    }
 
     public Result<bool> Exists(string name) => ExistsError is not null
         ? Result<bool>.Failure(ExistsError)

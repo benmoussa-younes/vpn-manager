@@ -2,6 +2,7 @@ using System.Runtime.InteropServices;
 using Avalonia;
 using Core.Diagnostics;
 using Core.Platform.Linux;
+using Core.Security;
 using Core.UI.Hosting;
 using VpnManager.App.Cli;
 using VpnManager.App.Diagnostics;
@@ -258,7 +259,7 @@ internal static class Program
         }
         catch (Exception exception)
         {
-            host.Logger.Log(LogLevel.Error, $"dbus service: {exception.GetType().Name}: {exception.Message}");
+            host.Logger.Log(LogLevel.Error, SecretRedaction.Scrub($"dbus service: {exception.GetType().Name}: {exception.Message}"));
             host.CrashLog.Write(exception, "dbus");
             Console.Error.WriteLine("vpn-manager: the D-Bus service failed unexpectedly.");
             return 1;
@@ -302,7 +303,7 @@ internal static class Program
         }
         catch (Exception exception)
         {
-            host.Logger.Log(LogLevel.Error, $"cli: {exception.GetType().Name}: {exception.Message}");
+            host.Logger.Log(LogLevel.Error, SecretRedaction.Scrub($"cli: {exception.GetType().Name}: {exception.Message}"));
             host.CrashLog.Write(exception, "cli");
             Console.Error.WriteLine("vpn-manager: the command failed unexpectedly.");
             return 1;
@@ -333,7 +334,7 @@ internal static class Program
         }
         catch (Exception exception)
         {
-            host.Logger.Log(LogLevel.Error, $"diagnostics: {exception.GetType().Name}: {exception.Message}");
+            host.Logger.Log(LogLevel.Error, SecretRedaction.Scrub($"diagnostics: {exception.GetType().Name}: {exception.Message}"));
             host.CrashLog.Write(exception, "diagnostics");
             Console.Error.WriteLine("vpn-manager: diagnostics failed unexpectedly.");
             return 1;

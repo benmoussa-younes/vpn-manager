@@ -82,7 +82,6 @@ internal sealed class ShellWindow : IAsyncDisposable
         }
 
         _content = new TunnelListView();
-        _content.Logger = _root.Logger;
         _content.AttachHost(Window);
         _content.SetReadOnly(readOnly);
 
@@ -94,7 +93,8 @@ internal sealed class ShellWindow : IAsyncDisposable
             routingPrerequisite: root.RoutingPrerequisite,
             notifier: root.Notifier,
             journal: root.Journal,
-            connectivity: root.Connectivity);
+            connectivity: root.Connectivity,
+            logger: _root.Logger);
 
         // Closing or quitting disconnects the VPN; a session that is ending never
         // shows that dialog.

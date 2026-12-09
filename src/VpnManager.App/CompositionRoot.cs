@@ -8,6 +8,7 @@ using VpnManager.Core.Services;
 using VpnManager.Core.State;
 using VpnManager.Core.Process;
 using VpnManager.App.Notifications;
+using VpnManager.App.Diagnostics;
 using VpnManager.Core.Notifications;
 using VpnManager.App.State;
 using ProductOperationJournal = VpnManager.Core.State.IOperationJournal;
@@ -50,7 +51,7 @@ public sealed class CompositionRoot
             host.Paths.StateFile("state.json"),
             atomicFiles,
             platformFileSystem);
-        Logger = host.Logger;
+        Logger = new RedactingApplicationLogger(host.Logger);
         Journal = new CoreOperationJournalAdapter(host.Journal);
 
         Store = new FileSystemWireGuardConfigStore(configDirectory, FileSystem);
