@@ -90,6 +90,65 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
+    public async Task Importing_reprompts_until_the_interface_name_is_usable()
+    {
+        await HeadlessTestSession.RunAsync(async () =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+            host.DialogsService.Confirm = ConfirmResult.Cancel;
+            host.PromptsService.Answers.Enqueue("Secure Core");
+            host.PromptsService.Answers.Enqueue("secure-core");
+            host.PromptsService.Answers.Enqueue("Secure Core");
+
+            var choice = await view.ConfirmImportAsync(new ImportDefaults("/tmp/x.conf", "x", "x"));
+
+            Assert.NotNull(choice);
+            Assert.Equal("secure-core", choice!.TunnelName);
+            Assert.Equal("Secure Core", choice.DisplayName);
+            Assert.Equal(3, host.PromptsService.Prompts);
+        });
+    }
+
+    [Fact]
+    public async Task The_selected_tunnel_feeds_the_bandwidth_graph()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+            view.ShowTunnels([Row("wg0", "Up")], "wg0");
+
+            view.ShowTunnelTransfers(new Dictionary<string, TransferView>(StringComparer.Ordinal)
+            {
+                ["wg0"] = new("1.0 KB/s", "2.0 KB", "3.0 KB/s", "4.0 KB", 1000, 3000),
+            });
+
+            Assert.Equal(1, view.Bandwidth.SampleCount);
+        });
+    }
+
+    [Fact]
+    public async Task The_connect_action_keeps_the_row_for_a_foreign_connection()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+
+            view.ShowTunnels([Row("corp", "Up")], "corp");
+            view.HideEditor();
+
+            Assert.True(view.ActionRow.IsVisible);
+            Assert.True(view.ConnectButton.IsVisible);
+            Assert.Equal("Disconnect", view.ConnectButton.Content);
+        });
+    }
+
+    [Fact]
     public async Task The_pane_actions_sit_in_one_row()
     {
         await HeadlessTestSession.RunAsync(() =>
@@ -108,7 +167,7 @@ public sealed class TunnelListViewTests
                 .Select(button => button.Content as string)
                 .ToArray();
 
-            Assert.Equal(["Export", "Delete", "Cancel", "Save"], labels);
+            Assert.Equal(["Export", "Delete", "Connect", "Cancel", "Save"], labels);
         });
     }
 

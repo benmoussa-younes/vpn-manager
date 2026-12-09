@@ -22,4 +22,6 @@ public sealed record TransferView(
     string DownloadRate,
     string DownloadTotal,
     string UploadRate,
-    string UploadTotal);
+    string UploadTotal,
+    long DownloadBytesPerSecond = 0,
+    long UploadBytesPerSecond = 0);

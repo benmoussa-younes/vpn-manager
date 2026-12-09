@@ -11,8 +11,8 @@ using Core.Mvp.Services;
 using Core.Mvp.Views;
 using Core.Results;
 using VpnManager.App.Controls;
-using VpnManager.Core.Model;
 using VpnManager.Core.Presentation;
+using VpnManager.Core.Validation;
 
 namespace VpnManager.App.Views;
 
@@ -35,17 +35,21 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
     private readonly TunnelPolicyView _policyView = new();
     private readonly TextBox _displayName = new() { PlaceholderText = "Leave blank to show the real name" };
     private string _paneTitle = string.Empty;
-    private readonly TextBlock _paneSource = new() { Classes = { "muted" } };
-    private readonly TextBlock _paneState = new();
     private readonly Button _connect = new() { Classes = { "primary" }, Content = "Connect" };
     private readonly Button _save = new() { Classes = { "primary" }, Content = "Save" };
     private readonly Button _cancel = new() { Content = "Cancel" };
     private readonly Button _export = new() { Content = "Export" };
     private readonly Button _delete = new() { Classes = { "destructive" }, Content = "Delete" };
+    private readonly BandwidthGraph _bandwidth = new() { Height = 96 };
+    private readonly TextBlock _bandwidthDown = new() { Classes = { "muted" } };
+    private readonly TextBlock _bandwidthUp = new() { Classes = { "muted" } };
     private readonly Border _displayCard;
     private readonly ScrollViewer _pane;
     private readonly StackPanel _actionRow;
+    private readonly StackPanel _documentActions;
+    private readonly StackPanel _editorActions;
     private readonly Button _newButton;
+    private readonly Button _importButton;
     private readonly Button _refreshButton;
     private readonly Grid _columns;
     private readonly StackPanel _rightColumn;
@@ -106,65 +110,55 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         _export.Click += (_, _) => HandleCommand("export");
         _delete.Click += (_, _) => HandleCommand("delete");
 
-        var footerLeft = new StackPanel
+        var documentActions = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 6,
             Children = { _export, _delete },
         };
-        var footerRight = new StackPanel
+        var editorActions = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             Spacing = 6,
             HorizontalAlignment = HorizontalAlignment.Right,
-            Children = { _cancel, _save },
+            Children = { _connect, _cancel, _save },
         };
-        var footer = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        Grid.SetColumn(footerRight, 1);
-        footer.Children.Add(footerLeft);
-        footer.Children.Add(footerRight);
+        var actions = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
+        Grid.SetColumn(editorActions, 1);
+        actions.Children.Add(documentActions);
+        actions.Children.Add(editorActions);
 
-        var footerRule = new Border
+        var actionRule = new Border
         {
             BorderThickness = new Thickness(0, 0, 0, 1),
             Padding = new Thickness(0, 0, 0, 12),
-            Child = footer,
+            Child = actions,
         };
-        ThemeResources.Bind(footerRule, Border.BorderBrushProperty, "BorderBrush");
-        _actionRow = new StackPanel { Children = { footerRule } };
-
-        var paneHeader = new Grid
-        {
-            ColumnDefinitions = new ColumnDefinitions("*,Auto"),
-            ColumnSpacing = 12,
-        };
-        var headerLeft = new StackPanel
-        {
-            Spacing = 6,
-            Children =
-            {
-                new StackPanel
-                {
-                    Orientation = Orientation.Horizontal,
-                    Spacing = 10,
-                    Children = { _paneState, _paneSource },
-                },
-            },
-        };
-        _connect.VerticalAlignment = VerticalAlignment.Top;
-        Grid.SetColumn(_connect, 1);
-        paneHeader.Children.Add(headerLeft);
-        paneHeader.Children.Add(_connect);
+        ThemeResources.Bind(actionRule, Border.BorderBrushProperty, "BorderBrush");
+        _actionRow = new StackPanel { Children = { actionRule } };
+        _documentActions = documentActions;
+        _editorActions = editorActions;
 
         var leftColumn = new StackPanel
         {
             Spacing = 16,
             Children = { _displayCard, _editor, _policyView },
         };
+        var bandwidthRates = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 16,
+            Children = { _bandwidthDown, _bandwidthUp },
+        };
+        var bandwidthContent = new StackPanel
+        {
+            Spacing = 8,
+            Children = { bandwidthRates, _bandwidth },
+        };
         _rightColumn = new StackPanel
         {
             Spacing = 16,
-            Children = { _editor.PeersSection },
+            Children = { _editor.PeersSection, Card("Bandwidth", bandwidthContent) },
         };
         _columns = new Grid();
         Grid.SetColumn(leftColumn, 0);
@@ -177,7 +171,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         {
             Spacing = 16,
             Margin = new Thickness(24),
-            Children = { paneHeader, _actionRow, _columns },
+            Children = { _actionRow, _columns },
         };
         paneContent.MaxWidth = 1600;
         paneContent.HorizontalAlignment = HorizontalAlignment.Stretch;
@@ -186,9 +180,12 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
 
         var newButton = IconButton("WgmNew", "New tunnel");
         newButton.Click += (_, _) => CreateRequested?.Invoke();
+        var importButton = IconButton("WgmImport", "Import a profile…");
+        importButton.Click += (_, _) => HandleCommand("import");
         var refreshButton = IconButton("WgmRefresh", "Refresh the list");
         refreshButton.Click += (_, _) => RefreshRequested?.Invoke();
         _newButton = newButton;
+        _importButton = importButton;
         _refreshButton = refreshButton;
 
         var sidebarActions = new StackPanel
@@ -196,7 +193,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
             Orientation = Orientation.Horizontal,
             Spacing = 4,
             HorizontalAlignment = HorizontalAlignment.Right,
-            Children = { newButton, refreshButton },
+            Children = { newButton, importButton, refreshButton },
         };
         var sidebarHeading = new TextBlock
         {
@@ -292,9 +289,13 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
 
     internal Button NewButton => _newButton;
 
+    internal Button ImportButton => _importButton;
+
     internal Button RefreshButton => _refreshButton;
 
     internal StackPanel ActionRow => _actionRow;
+
+    internal BandwidthGraph Bandwidth => _bandwidth;
 
     internal ScrollViewer DetailPane => _pane;
 
@@ -454,6 +455,19 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
             }
         }
 
+        if (_selectedName is not null && transfers.TryGetValue(_selectedName, out var selected))
+        {
+            _bandwidth.Sample(selected.DownloadBytesPerSecond, selected.UploadBytesPerSecond);
+            _bandwidthDown.Text = string.Concat("\u2193 ", selected.DownloadRate);
+            _bandwidthUp.Text = string.Concat("\u2191 ", selected.UploadRate);
+        }
+        else
+        {
+            _bandwidth.Clear();
+            _bandwidthDown.Text = string.Empty;
+            _bandwidthUp.Text = string.Empty;
+        }
+
         UpdatePaneHeader();
     }
 
@@ -476,6 +490,8 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         _emptyState.IsVisible = false;
         _displayCard.IsVisible = !editor.IsNew;
         _policyView.IsVisible = !editor.IsNew;
+        _documentActions.IsVisible = true;
+        _editorActions.IsVisible = true;
         _actionRow.IsVisible = true;
         _editor.PeersSection.IsVisible = true;
         MarkDirty(false);
@@ -495,7 +511,8 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         _editorIsNew = false;
         _displayCard.IsVisible = false;
         _policyView.IsVisible = false;
-        _actionRow.IsVisible = false;
+        _documentActions.IsVisible = false;
+        _editorActions.IsVisible = false;
         _editor.PeersSection.IsVisible = false;
         MarkDirty(false);
 
@@ -645,16 +662,29 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
             return null;
         }
 
-        var tunnelName = await host.Prompts.PromptAsync(
-            new PromptRequest(
-                "Import a tunnel",
-                "Interface name, 15 characters at most:",
-                defaults.TunnelName,
-                "Continue"),
-            cancellationToken).ConfigureAwait(true);
-        if (string.IsNullOrWhiteSpace(tunnelName))
+        var label = "Interface name: letters, digits, _ = + . -, 15 characters at most.";
+        var tunnelName = defaults.TunnelName;
+        while (true)
         {
-            return null;
+            var entered = await host.Prompts.PromptAsync(
+                new PromptRequest(
+                    "Import a tunnel",
+                    label,
+                    tunnelName,
+                    "Continue"),
+                cancellationToken).ConfigureAwait(true);
+            if (string.IsNullOrWhiteSpace(entered))
+            {
+                return null;
+            }
+
+            tunnelName = entered.Trim();
+            if (TunnelNameRules.IsValid(tunnelName) && TunnelNameRules.IsConfined(tunnelName))
+            {
+                break;
+            }
+
+            label = $"'{tunnelName}' is not a usable interface name. Letters, digits, _ = + . -, 15 characters at most.";
         }
 
         var displayName = await host.Prompts.PromptAsync(
@@ -951,10 +981,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         var up = string.Equals(item?.State, "Up", StringComparison.Ordinal);
 
         _paneTitle = _editorIsNew ? "New tunnel" : item?.ShownName ?? string.Empty;
-        _paneState.Text = item?.State ?? string.Empty;
-        _paneSource.Text = item is null
-            ? string.Empty
-            : item.Source == TunnelSource.NetworkManager ? "NetworkManager" : "wg-quick configuration";
         _connect.Content = up ? "Disconnect" : "Connect";
         _connect.IsVisible = hasSelection;
         _connect.IsEnabled = hasSelection && !_readOnly && !_busy;
@@ -962,6 +988,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         var visible = hasSelection || _editorIsNew;
         _pane.IsVisible = visible;
         _emptyState.IsVisible = !visible;
+        _actionRow.IsVisible = visible;
         Publish();
     }
 

@@ -273,10 +273,6 @@ internal sealed class ShellWindow : IAsyncDisposable
     internal static CommandSet ApplicationMenu(bool readOnly) => new(
     [
         new AppCommand("paste", "Paste profile\u2026", IsEnabled: !readOnly, Group: "import"),
-        new AppCommand("import", "Import\u2026", IsEnabled: !readOnly, Group: "import"),
-        new AppCommand("export", "Export\u2026", Group: "import"),
-        new AppCommand("backup", "Back up state\u2026", Group: "state"),
-        new AppCommand("restore", "Restore state\u2026", IsEnabled: !readOnly, Group: "state"),
     ]);
 
     private static AboutInfo BuildAbout() => new(

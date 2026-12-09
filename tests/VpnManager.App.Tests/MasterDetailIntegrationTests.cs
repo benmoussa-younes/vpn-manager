@@ -238,7 +238,7 @@ public sealed class MasterDetailIntegrationTests
     }
 
     [Fact]
-    public async Task The_edit_pane_does_not_repeat_the_transfer_rates()
+    public async Task The_bandwidth_card_shows_the_selected_tunnel_rates()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -250,8 +250,8 @@ public sealed class MasterDetailIntegrationTests
             });
 
             var labels = Texts(view.DetailPane);
-            Assert.DoesNotContain(labels, text => text.StartsWith("\u2193", StringComparison.Ordinal));
-            Assert.DoesNotContain(labels, text => text.StartsWith("\u2191", StringComparison.Ordinal));
+            Assert.Contains("\u2193 1.5 MB/s", labels);
+            Assert.Contains("\u2191 120 kB/s", labels);
             Assert.Equal("\u2193 1.5 MB/s|\u2191 120 kB/s", view.RowTransferText("wg0"));
             return Task.CompletedTask;
         });

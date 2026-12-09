@@ -303,7 +303,9 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
                     string.Concat(FormatBytes(download), "/s"),
                     FormatBytes(sample.ReceivedBytes),
                     string.Concat(FormatBytes(upload), "/s"),
-                    FormatBytes(sample.SentBytes));
+                    FormatBytes(sample.SentBytes),
+                    download,
+                    upload);
             }
         }
 
@@ -924,6 +926,10 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
             if (removed.IsFailure)
             {
                 failure = (removed.Error, "source");
+            }
+            else
+            {
+                Journal("tunnel.source", $"removed the source of {choice.TunnelName}");
             }
         }
 

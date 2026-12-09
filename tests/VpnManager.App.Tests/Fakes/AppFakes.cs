@@ -319,8 +319,15 @@ internal sealed class FakeDialogs : IDialogService
 
 internal sealed class FakePrompts : IPromptService
 {
-    public ValueTask<string?> PromptAsync(PromptRequest request, CancellationToken cancellationToken = default) =>
-        ValueTask.FromResult<string?>(request.Value);
+    internal Queue<string?> Answers { get; } = new();
+
+    internal int Prompts { get; private set; }
+
+    public ValueTask<string?> PromptAsync(PromptRequest request, CancellationToken cancellationToken = default)
+    {
+        Prompts++;
+        return ValueTask.FromResult(Answers.Count > 0 ? Answers.Dequeue() : request.Value);
+    }
 }
 
 internal sealed class FakeFiles : IFilePicker, IFolderPicker
