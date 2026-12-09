@@ -111,8 +111,7 @@ public sealed class MasterDetailIntegrationTests
             await presenter.RefreshAsync();
 
             view.TunnelList.SelectedIndex = 1;
-            Dispatcher.UIThread.RunJobs();
-            await (presenter.PendingOperation ?? Task.CompletedTask);
+            await SettleAsync(presenter);
 
             Assert.Equal(0, view.TunnelList.SelectedIndex);
             Assert.Equal(1, host.DialogsService.SavePrompts);
@@ -209,8 +208,7 @@ public sealed class MasterDetailIntegrationTests
             await presenter.RefreshAsync();
 
             view.TunnelList.SelectedIndex = 1;
-            Dispatcher.UIThread.RunJobs();
-            await (presenter.PendingOperation ?? Task.CompletedTask);
+            await SettleAsync(presenter);
 
             Assert.Equal(0, view.TunnelList.SelectedIndex);
             Assert.Equal("edited", view.OpenEditor!.NameBox.Text);
@@ -378,6 +376,18 @@ public sealed class MasterDetailIntegrationTests
     private static void Select(TunnelListView view, int index)
     {
         view.TunnelList.SelectedIndex = index;
+        Dispatcher.UIThread.RunJobs();
+    }
+
+    private static async Task SettleAsync(TunnelListPresenter presenter)
+    {
+        for (var attempt = 0; attempt < 200 && presenter.PendingOperation is null; attempt++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            await Task.Yield();
+        }
+
+        await (presenter.PendingOperation ?? Task.CompletedTask);
         Dispatcher.UIThread.RunJobs();
     }
 
