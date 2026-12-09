@@ -31,6 +31,19 @@ and this project adheres to
   `CORE_VERSION` and `CORE_COMMIT`, never from a sibling checkout. The bootstrap
   rejects a linked worktree, any other origin, a moved tag, a wrong commit and a
   dirty clone; the gate runs it before the build.
+- The gate follows the `csharp-app` contract with `tree`, `secrets`, `build`,
+  `format`, `analyzers`, `tests`, `integration`, `aot`, `packaging`, `sbom`,
+  `core`, `reuse`, `shellcheck`, `vpn` and `self`; CI runs it and uploads the
+  log.
+- The release workflow verifies that the tag is signed and on `main`; CI
+  publishes the AOT binary and runs the GUI integration.
+- The README carries the standard sections, `CODEOWNERS` names the owner, and
+  the Scripts interpreter is pinned to `v0.3.0` with its checksum.
+- The tree gate no longer hardcodes `0.1.0`; the packaging route compares
+  `VersionPrefix`, the changelog and the Debian changelog.
+- The application tests use sentence names; the D-Bus suite runs on a private
+  bus with per-test directories; the state transfer and the shutdown use the
+  presenter base.
 
 ### Fixed
 
@@ -52,10 +65,13 @@ and this project adheres to
 
 ### Removed
 
-- The unused application reconnect path, its policy, the physical-link reader
-  and their tests; NetworkManager's autoconnect remains the reconnect policy.
+- The unused application reconnect path, its policy, the physical-link reader,
+  its parser and their tests; NetworkManager's autoconnect remains the reconnect
+  policy.
 - The dead product logger under `VpnManager.Core.Logging`; the product uses
   `Core.Diagnostics`.
+- The hardcoded `0.1.0` tree version check; the packaging route owns the version
+  comparison.
 
 ## [0.1.0] - 2026-11-22
 
