@@ -2,6 +2,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.VisualTree;
 using Core.Mvp.Services;
 using VpnManager.App.Tests.Fakes;
 using VpnManager.App.Views;
@@ -52,6 +53,46 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
+    public async Task The_sidebar_actions_are_icons_with_a_tooltip_and_a_name()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+
+            Assert.IsType<global::Avalonia.Controls.Shapes.Path>(view.NewButton.Content);
+            Assert.IsType<global::Avalonia.Controls.Shapes.Path>(view.RefreshButton.Content);
+            Assert.Equal("New tunnel", ToolTip.GetTip(view.NewButton));
+            Assert.Equal("New tunnel", AutomationProperties.GetName(view.NewButton));
+            Assert.Equal("Refresh the list", AutomationProperties.GetName(view.RefreshButton));
+        });
+    }
+
+    [Fact]
+    public async Task The_pane_actions_sit_in_one_row()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+
+            view.ShowTunnels([Row("wg0", "Down")], "wg0");
+            view.ShowEditor(Snapshot());
+
+            Assert.True(view.ActionRow.IsVisible);
+
+            var labels = view.ActionRow.GetVisualDescendants()
+                .OfType<Button>()
+                .Select(button => button.Content as string)
+                .ToArray();
+
+            Assert.Equal(["Export", "Delete", "Cancel", "Save"], labels);
+        });
+    }
+
+    [Fact]
     public async Task Selecting_a_profile_raises_the_selection_and_fills_the_pane_header()
     {
         await HeadlessTestSession.RunAsync(() =>
@@ -66,7 +107,8 @@ public sealed class TunnelListViewTests
             view.TunnelList.SelectedIndex = 0;
 
             Assert.Equal(["wg0"], selected);
-            Assert.Equal("wg0", view.PaneNameText.Text);
+            Assert.Equal("wg0", view.PaneTitle);
+            Assert.Equal("wg0", host.Snapshot!.Subtitle);
             Assert.Equal("Disconnect", view.ConnectButton.Content);
         });
     }

@@ -34,7 +34,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
     private readonly TunnelEditorView _editor = new();
     private readonly TunnelPolicyView _policyView = new();
     private readonly TextBox _displayName = new() { PlaceholderText = "Leave blank to show the real name" };
-    private readonly TextBlock _paneName = new() { Classes = { "heading" } };
+    private string _paneTitle = string.Empty;
     private readonly TextBlock _paneSource = new() { Classes = { "muted" } };
     private readonly TextBlock _paneState = new();
     private readonly Button _connect = new() { Classes = { "primary" }, Content = "Connect" };
@@ -44,7 +44,9 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
     private readonly Button _delete = new() { Classes = { "destructive" }, Content = "Delete" };
     private readonly Border _displayCard;
     private readonly ScrollViewer _pane;
-    private readonly StackPanel _editActions;
+    private readonly StackPanel _actionRow;
+    private readonly Button _newButton;
+    private readonly Button _refreshButton;
     private readonly Grid _columns;
     private readonly StackPanel _rightColumn;
     private bool _wideLayout = true;
@@ -122,12 +124,12 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
 
         var footerRule = new Border
         {
-            BorderThickness = new Thickness(0, 1, 0, 0),
-            Padding = new Thickness(0, 12, 0, 0),
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Padding = new Thickness(0, 0, 0, 12),
             Child = footer,
         };
         ThemeResources.Bind(footerRule, Border.BorderBrushProperty, "BorderBrush");
-        _editActions = new StackPanel { Children = { footerRule } };
+        _actionRow = new StackPanel { Children = { footerRule } };
 
         var paneHeader = new Grid
         {
@@ -139,7 +141,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
             Spacing = 6,
             Children =
             {
-                _paneName,
                 new StackPanel
                 {
                     Orientation = Orientation.Horizontal,
@@ -174,17 +175,19 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         {
             Spacing = 16,
             Margin = new Thickness(24),
-            Children = { paneHeader, _columns, _editActions },
+            Children = { paneHeader, _actionRow, _columns },
         };
         paneContent.MaxWidth = 1600;
         paneContent.HorizontalAlignment = HorizontalAlignment.Stretch;
         _pane = new ScrollViewer { Content = paneContent, IsVisible = false };
         _pane.SizeChanged += (_, _) => UpdateColumns(_pane.Bounds.Width);
 
-        var newButton = new Button { Content = "New" };
+        var newButton = IconButton("WgmNew", "New tunnel");
         newButton.Click += (_, _) => CreateRequested?.Invoke();
-        var refreshButton = new Button { Content = "Refresh" };
+        var refreshButton = IconButton("WgmRefresh", "Refresh the list");
         refreshButton.Click += (_, _) => RefreshRequested?.Invoke();
+        _newButton = newButton;
+        _refreshButton = refreshButton;
 
         var sidebarActions = new StackPanel
         {
@@ -283,7 +286,13 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
 
     internal Button ConnectButton => _connect;
 
-    internal TextBlock PaneNameText => _paneName;
+    internal string PaneTitle => _paneTitle;
+
+    internal Button NewButton => _newButton;
+
+    internal Button RefreshButton => _refreshButton;
+
+    internal StackPanel ActionRow => _actionRow;
 
     internal ScrollViewer DetailPane => _pane;
 
@@ -387,7 +396,9 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
             _host.Notifications.Banner(ReadOnlyMessage, MessageSeverity.Warning);
         }
 
-        var subtitle = _readOnly ? ReadOnlyMessage : _status;
+        var subtitle = _readOnly
+            ? ReadOnlyMessage
+            : _paneTitle.Length > 0 ? _paneTitle : _status;
         _host.SetSnapshot(new ShellSnapshot(ProductTitle, subtitle, CommandSet.Empty, _busy)
         {
             IsDirty = _dirty,
@@ -426,7 +437,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
             _editor.IsVisible = false;
             _displayCard.IsVisible = false;
             _policyView.IsVisible = false;
-            _editActions.IsVisible = false;
+            _actionRow.IsVisible = false;
             _editor.PeersSection.IsVisible = false;
             _pane.IsVisible = false;
             _emptyState.IsVisible = true;
@@ -473,7 +484,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         _emptyState.IsVisible = false;
         _displayCard.IsVisible = !editor.IsNew;
         _policyView.IsVisible = !editor.IsNew;
-        _editActions.IsVisible = true;
+        _actionRow.IsVisible = true;
         _editor.PeersSection.IsVisible = true;
         MarkDirty(false);
         UpdatePaneHeader();
@@ -492,7 +503,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         _editorIsNew = false;
         _displayCard.IsVisible = false;
         _policyView.IsVisible = false;
-        _editActions.IsVisible = false;
+        _actionRow.IsVisible = false;
         _editor.PeersSection.IsVisible = false;
         MarkDirty(false);
 
@@ -685,6 +696,27 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
             cancellationToken).ConfigureAwait(true);
 
         return new ImportChoice(tunnelName.Trim(), displayName.Trim(), removal == ConfirmResult.Accept);
+    }
+
+    private static Button IconButton(string iconKey, string name)
+    {
+        var button = new Button { Classes = { "tool" } };
+
+        if (Application.Current?.TryFindResource(iconKey, out var value) == true && value is Geometry geometry)
+        {
+            var glyph = new global::Avalonia.Controls.Shapes.Path { Data = geometry };
+            glyph.Classes.Add("icon");
+            button.Content = glyph;
+        }
+        else
+        {
+            button.Content = name;
+            button.Classes.Add("text");
+        }
+
+        ToolTip.SetTip(button, name);
+        AutomationProperties.SetName(button, name);
+        return button;
     }
 
     private static Border Card(string heading, Control content)
@@ -881,7 +913,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         var hasSelection = item is not null;
         var up = string.Equals(item?.State, "Up", StringComparison.Ordinal);
 
-        _paneName.Text = _editorIsNew ? "New tunnel" : item?.ShownName ?? string.Empty;
+        _paneTitle = _editorIsNew ? "New tunnel" : item?.ShownName ?? string.Empty;
         _paneState.Text = item?.State ?? string.Empty;
         _paneSource.Text = item is null
             ? string.Empty
@@ -893,6 +925,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         var visible = hasSelection || _editorIsNew;
         _pane.IsVisible = visible;
         _emptyState.IsVisible = !visible;
+        Publish();
     }
 
     private void MarkDirty(bool dirty)

@@ -29,7 +29,7 @@ public sealed class MasterDetailIntegrationTests
             Assert.True(view.PolicyView.IsVisible);
             Assert.True(view.DisplayCardVisible);
             Assert.Equal("wg0", view.DisplayNameBox.Text);
-            Assert.Equal("wg0", view.PaneNameText.Text);
+            Assert.Equal("wg0", view.PaneTitle);
         });
     }
 
@@ -225,13 +225,13 @@ public sealed class MasterDetailIntegrationTests
             var (view, presenter, _, _, _) = Build();
             view.ShowTunnels([Row("wg0", "Up")], "wg0");
 
-            Assert.Equal("wg0", view.PaneNameText.Text);
+            Assert.Equal("wg0", view.PaneTitle);
             Assert.True(view.ConnectButton.IsVisible);
             Assert.Equal("Disconnect", view.ConnectButton.Content);
 
             presenter.BeginCreate();
 
-            Assert.Equal("New tunnel", view.PaneNameText.Text);
+            Assert.Equal("New tunnel", view.PaneTitle);
             Assert.False(view.ConnectButton.IsVisible);
             Assert.Equal(-1, view.TunnelList.SelectedIndex);
             Assert.True(view.OpenEditor!.IsVisible);
