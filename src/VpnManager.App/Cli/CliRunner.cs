@@ -128,7 +128,7 @@ internal sealed class CliRunner
         var listed = await _service.ListTunnelsAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
         if (!listed.TryGetValue(out var rows))
         {
-            _logger?.Log(LogLevel.Warning, $"cli.status failed: {listed.Error.Code}");
+            _logger?.Log(LogLevel.Warning, $"cli.status failed: {listed.Error.Code}: {listed.Error.Message}");
             output.WriteLine(listed.Error.Message);
             return 1;
         }
@@ -188,7 +188,7 @@ internal sealed class CliRunner
             return 0;
         }
 
-        _logger?.Log(LogLevel.Warning, $"cli.{(connect ? "connect" : "disconnect")} failed: {result.Error.Code}");
+        _logger?.Log(LogLevel.Warning, $"cli.{(connect ? "connect" : "disconnect")} failed: {result.Error.Code}: {result.Error.Message}");
         output.WriteLine(result.Error.Message);
         return 1;
     }
@@ -216,7 +216,7 @@ internal sealed class CliRunner
             return 0;
         }
 
-        _logger?.Log(LogLevel.Warning, $"cli.fix-sysctl failed: {applied.Error.Code}");
+        _logger?.Log(LogLevel.Warning, $"cli.fix-sysctl failed: {applied.Error.Code}: {applied.Error.Message}");
         output.WriteLine(applied.Error.Message);
         return 1;
     }
@@ -236,7 +236,7 @@ internal sealed class CliRunner
             return 0;
         }
 
-        _logger?.Log(LogLevel.Warning, $"cli.policy failed: {saved.Error.Code}");
+        _logger?.Log(LogLevel.Warning, $"cli.policy failed: {saved.Error.Code}: {saved.Error.Message}");
         output.WriteLine(saved.Error.Message);
         return 1;
     }

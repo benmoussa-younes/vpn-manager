@@ -190,7 +190,7 @@ internal sealed class VpnManagerDbusService : IPathMethodHandler, IAsyncDisposab
             return;
         }
 
-        _logger?.Log(LogLevel.Warning, $"dbus.{operation} failed: {result.Error.Code}");
+        _logger?.Log(LogLevel.Warning, $"dbus.{operation} failed: {result.Error.Code}: {result.Error.Message}");
         _journal?.Record($"dbus.{operation}", $"failed: {result.Error.Code}");
         context.ReplyError(ErrorName, result.Error.Message);
     }
