@@ -15,7 +15,7 @@ and this project adheres to
 
 ### Changed
 
-- Core moves to the published `v0.4.0` release and Avalonia to 12.2.0, the
+- Core moves to the published `v0.4.1` release and Avalonia to 12.2.0, the
   version Core.UI requires; no product source changes.
 - The six outdated top-level packages are current: `Microsoft.NET.Test.Sdk`
   18.12.0 (fixes CVE-2026-105544), `coverlet.collector` 10.1.1,

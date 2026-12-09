@@ -37,9 +37,9 @@ nothing tracked and keeps its publish and log trees under
 
 ## Core
 
-Core is source-only and pinned by [`CORE_VERSION`](CORE_VERSION) (`v0.4.0`) and
+Core is source-only and pinned by [`CORE_VERSION`](CORE_VERSION) (`v0.4.1`) and
 [`CORE_COMMIT`](CORE_COMMIT)
-(`1128b52e4fcc516d39097c6fe91070503fe04b1c`). It is never a NuGet package, never
+(`4beffec9a2984e719ee4165b5776e87a0b205491`). It is never a NuGet package, never
 vendored and never the developer's sibling checkout. A gitignored clone at
 `build-dependencies/core` is the only source:
 
@@ -88,7 +88,7 @@ cannot change what this repository builds.
 
 - Product version `0.1.0`; licence `GPL-3.0-or-later`; documentation
   `CC-BY-SA-4.0`.
-- Core pin `v0.4.0`; the desktop id is `vpn-manager`; the XDG namespace is
+- Core pin `v0.4.1`; the desktop id is `vpn-manager`; the XDG namespace is
   `benmoussa/vpn-manager`. The session D-Bus service and polkit actions use
   `com.bit-crafts` (the reverse-DNS of the owned `bit-crafts.com` domain); the
   two namespaces are intentional and must not be unified.
