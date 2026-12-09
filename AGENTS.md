@@ -58,6 +58,8 @@ cannot change what this repository builds.
 
 ## Conventions
 
+- No comment: a code file carries only its two SPDX header lines; a `.scs` file
+  keeps its shebang. A reason lives in the commit body, the test name or `docs/`.
 - Three assemblies: `VpnManager.Core` is headless; `VpnManager.App` is the
   Avalonia shell and CLI; `VpnManager.Helper` is the fixed root helper.
 - MVP: a passive view publishes a `ShellSnapshot`; commands travel back as ids.
