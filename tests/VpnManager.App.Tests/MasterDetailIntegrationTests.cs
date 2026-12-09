@@ -111,7 +111,7 @@ public sealed class MasterDetailIntegrationTests
             await presenter.RefreshAsync();
 
             view.TunnelList.SelectedIndex = 1;
-            await SettleAsync(presenter);
+            await PumpUntilAsync(() => store.Writes.Any(write => write.Content.Contains("10.10.0.20/32", StringComparison.Ordinal)));
 
             Assert.Equal(0, view.TunnelList.SelectedIndex);
             Assert.Equal(1, host.DialogsService.SavePrompts);
@@ -132,7 +132,7 @@ public sealed class MasterDetailIntegrationTests
 
             view.PolicyView.SearchBox.Text = "corp.example";
             view.PolicyView.ModeBox.SelectedIndex = (int)NetworkManagerDnsMode.Split;
-            await (presenter.PendingOperation ?? Task.CompletedTask);
+            await PumpUntilAsync(() => service.GetPolicy("wg0").SearchDomains.Count > 0);
 
             var policy = service.GetPolicy("wg0");
             Assert.Equal(NetworkManagerDnsMode.Split, policy.DnsMode);
@@ -208,7 +208,7 @@ public sealed class MasterDetailIntegrationTests
             await presenter.RefreshAsync();
 
             view.TunnelList.SelectedIndex = 1;
-            await SettleAsync(presenter);
+            await PumpUntilAsync(() => host.DialogsService.SavePrompts == 1);
 
             Assert.Equal(0, view.TunnelList.SelectedIndex);
             Assert.Equal("edited", view.OpenEditor!.NameBox.Text);
@@ -310,8 +310,7 @@ public sealed class MasterDetailIntegrationTests
             Assert.False(host.Snapshot!.IsDirty, "a fresh selection must not be dirty");
 
             Select(view, 1);
-            Dispatcher.UIThread.RunJobs();
-            await (presenter.PendingOperation ?? Task.CompletedTask);
+            await PumpUntilAsync(() => view.PaneTitle == "wg1");
             Assert.Equal(0, host.DialogsService.SavePrompts);
 
             window.Close();
@@ -379,16 +378,18 @@ public sealed class MasterDetailIntegrationTests
         Dispatcher.UIThread.RunJobs();
     }
 
-    private static async Task SettleAsync(TunnelListPresenter presenter)
+    private static async Task PumpUntilAsync(Func<bool> condition)
     {
-        for (var attempt = 0; attempt < 200 && presenter.PendingOperation is null; attempt++)
+        for (var attempt = 0; attempt < 5000; attempt++)
         {
             Dispatcher.UIThread.RunJobs();
+            if (condition())
+            {
+                return;
+            }
+
             await Task.Yield();
         }
-
-        await (presenter.PendingOperation ?? Task.CompletedTask);
-        Dispatcher.UIThread.RunJobs();
     }
 
     private static (TunnelListView View, TunnelListPresenter Presenter, FakeConfigStore Store, TunnelService Service, FakeApplicationHost Host) Build(
