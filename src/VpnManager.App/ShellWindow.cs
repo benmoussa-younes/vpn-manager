@@ -174,6 +174,12 @@ internal sealed class ShellWindow : IAsyncDisposable
 
     private void OnOpened(object? sender, EventArgs e)
     {
+        if (Environment.GetEnvironmentVariable("VPN_MANAGER_FRAME_TRACE") == "1")
+        {
+            Window.RequestAnimationFrame(_ => Console.Out.WriteLine(
+                $"first-frame {DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}"));
+        }
+
         _ = InitializeAsync();
     }
 
