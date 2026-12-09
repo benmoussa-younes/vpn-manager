@@ -282,7 +282,11 @@ internal sealed class FakeNotifications : INotificationService
 
     public void Toast(string message, MessageSeverity severity = MessageSeverity.Information) => Toasts.Add((message, severity));
 
-    public void Banner(string message, MessageSeverity severity = MessageSeverity.Error) => Banners.Add((message, severity));
+    public void Banner(string message, MessageSeverity severity = MessageSeverity.Error)
+    {
+        Banners.Clear();
+        Banners.Add((message, severity));
+    }
 
     public void DismissBanner() => Banners.Clear();
 }

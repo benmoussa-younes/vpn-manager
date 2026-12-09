@@ -279,6 +279,54 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
+    public void The_product_options_are_a_ten_second_top_toast_and_a_dismissible_banner()
+    {
+        var options = ShellWindow.ProductNotificationOptions;
+
+        Assert.Equal(TimeSpan.FromSeconds(10), options.ToastDuration);
+        Assert.Equal(NotificationPlacement.TopCenter, options.ToastPlacement);
+        Assert.True(options.IsToastStretched);
+        Assert.True(options.IsBannerDismissible);
+    }
+
+    [Fact]
+    public async Task An_error_replaces_the_dns_warning_and_clears_back_to_it()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+
+            view.ShowDnsLeakWarning("the mesh resolver sits outside the tunnel");
+            view.SetError("nmcli failed with exit code 4");
+
+            Assert.Equal("nmcli failed with exit code 4", Assert.Single(host.NotificationsService.Banners).Message);
+
+            view.SetError(null);
+
+            Assert.Equal("the mesh resolver sits outside the tunnel", Assert.Single(host.NotificationsService.Banners).Message);
+        });
+    }
+
+    [Fact]
+    public async Task A_dismissed_banner_stays_dismissed_after_a_publish()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+
+            view.ShowDnsLeakWarning("the mesh resolver sits outside the tunnel");
+            host.NotificationsService.DismissBanner();
+            view.Publish();
+
+            Assert.Empty(host.NotificationsService.Banners);
+        });
+    }
+
+    [Fact]
     public async Task An_error_is_shown_as_a_banner_and_cleared_by_the_next_success()
     {
         await HeadlessTestSession.RunAsync(() =>

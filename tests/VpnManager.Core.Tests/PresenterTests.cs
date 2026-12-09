@@ -297,6 +297,7 @@ public sealed class TunnelListPresenterTests
 
         Assert.DoesNotContain(context.View.Toasts, toast => toast.Contains("test-secure-core-IS-FR-3", StringComparison.Ordinal));
         Assert.Contains(context.View.Toasts, toast => toast.Contains("tsc-fr3", StringComparison.Ordinal));
+        Assert.NotNull(context.View.Error);
     }
 
     [Fact]

@@ -55,13 +55,7 @@ internal sealed class ShellWindow : IAsyncDisposable
             fileSystem));
 
         Window = host.CreateWindow();
-        Window.Notifications.Options = new NotificationOptions
-        {
-            ToastDuration = TimeSpan.FromSeconds(10),
-            ToastPlacement = NotificationPlacement.TopCenter,
-            IsToastStretched = true,
-            IsBannerDismissible = true,
-        };
+        Window.Notifications.Options = ProductNotificationOptions;
         Window.Title = TunnelListView.ProductTitle;
         Window.Icon = LoadIcon("avares://vpn-manager/Assets/app-icon.png");
         Window.Width = 1200;
@@ -124,6 +118,14 @@ internal sealed class ShellWindow : IAsyncDisposable
     }
 
     internal CoreWindow Window { get; }
+
+    internal static NotificationOptions ProductNotificationOptions { get; } = new()
+    {
+        ToastDuration = TimeSpan.FromSeconds(10),
+        ToastPlacement = NotificationPlacement.TopCenter,
+        IsToastStretched = true,
+        IsBannerDismissible = true,
+    };
 
     internal Func<TimeSpan, CancellationToken, Task> DelayAsync { get; set; } =
         static (delay, token) => Task.Delay(delay, token);
