@@ -136,6 +136,18 @@ internal sealed class FakeStateStore : IApplicationStateStore
 
     internal int Saves { get; private set; }
 
+    internal void SeedCreated(string name)
+    {
+        State = State with
+        {
+            Tunnels =
+            [
+                .. State.Tunnels,
+                new TunnelStateEntry { Name = name, Scope = TunnelScope.User, Source = "created" },
+            ],
+        };
+    }
+
     public Result<ApplicationState> Load() => Result<ApplicationState>.Success(State);
 
     public Result<string> Save(ApplicationState state)

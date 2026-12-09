@@ -84,7 +84,9 @@ public sealed class TunnelListPresenterTests
     [Fact]
     public async Task Saving_an_edit_preserves_the_stored_wg_quick_hooks()
     {
-        var context = CreateContext();
+        var state = new FakeApplicationStateStore();
+        state.SeedCreated("wg0", TunnelScope.System);
+        var context = CreateContext(state);
         context.Store.Files["wg0"] = TestData.SampleConfigText;
 
         await context.Presenter.BeginEditAsync("wg0");

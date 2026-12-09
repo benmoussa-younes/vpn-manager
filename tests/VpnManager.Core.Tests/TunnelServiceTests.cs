@@ -137,8 +137,11 @@ public sealed class TunnelServiceTests
     {
         var context = CreateContext();
         context.Store.Files["wg0"] = TestData.SampleConfigText;
+        var state = new FakeApplicationStateStore();
+        state.SeedCreated("wg0", TunnelScope.System);
+        var service = new TunnelService(context.Store, context.Inspector, stateStore: state);
 
-        var result = context.Service.Update(TestData.SampleConfiguration());
+        var result = service.Update(TestData.SampleConfiguration());
 
         Assert.True(result.IsSuccess);
         Assert.Equal("wg0", Assert.Single(context.Store.Writes).Name);

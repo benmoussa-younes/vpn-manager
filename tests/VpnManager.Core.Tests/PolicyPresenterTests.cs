@@ -174,11 +174,13 @@ public sealed class PolicyPresenterTests
     {
         var store = new FakeWireGuardConfigStore();
         store.Files["wg0"] = TestData.SampleConfigText;
+        var state = new FakeApplicationStateStore();
+        state.SeedCreated("wg0");
         var service = new TunnelService(
             store,
             new FakeWireGuardRuntimeInspector(),
             TunnelScope.User,
-            new FakeApplicationStateStore());
+            state);
         var view = new FakeTunnelView();
         return (new TunnelListPresenter(view, service), view, service);
     }

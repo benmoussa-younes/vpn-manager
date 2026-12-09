@@ -225,6 +225,7 @@ public sealed class CliRunnerTests
         store ??= new FakeConfigStore();
         store.Files["wg0"] = AppTestData.SampleConfig;
         var state = new FakeStateStore();
+        state.SeedCreated("wg0");
         var networkManager = new FakeNetworkManager();
         if (withConnection)
         {

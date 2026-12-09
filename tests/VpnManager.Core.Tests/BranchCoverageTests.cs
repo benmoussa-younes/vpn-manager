@@ -260,7 +260,7 @@ public sealed class BranchCoverageTests
             {
                 Tunnels =
                 [
-                    new TunnelStateEntry { Name = "wg0", Scope = TunnelScope.System, Verified = true },
+                    new TunnelStateEntry { Name = "wg0", Scope = TunnelScope.System, Source = "created", Verified = true },
                     new TunnelStateEntry { Name = "other", Scope = TunnelScope.System, Verified = true },
                 ],
             },

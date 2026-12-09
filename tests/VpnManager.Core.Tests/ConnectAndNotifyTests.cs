@@ -317,12 +317,16 @@ public sealed class ConnectAndNotifyTests
     private static TunnelService Build(
         FakeWireGuardConfigStore store,
         FakeNetworkManagerConnections networkManager,
-        string owner) =>
-        new(
+        string owner)
+    {
+        var state = new FakeApplicationStateStore();
+        state.SeedCreated("wg0");
+        return new TunnelService(
             store,
             new FakeWireGuardRuntimeInspector(),
             TunnelScope.User,
-            new FakeApplicationStateStore(),
+            state,
             networkManager,
             owner);
+    }
 }

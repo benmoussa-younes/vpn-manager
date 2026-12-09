@@ -215,6 +215,7 @@ public sealed class TunnelListViewTests
             Assert.False(view.OpenEditor!.IsEnabled);
             Assert.False(view.SaveButton.IsVisible);
             Assert.False(view.CancelButton.IsVisible);
+            Assert.True(view.DisplayNameBox.IsEnabled);
         });
     }
 
@@ -404,6 +405,87 @@ public sealed class TunnelListViewTests
 
             Assert.Equal(1, refreshed);
             Assert.Equal(["/tmp/a.conf", "/tmp/not-a-profile.txt"], imported);
+        });
+    }
+
+    [Fact]
+    public async Task The_delete_command_asks_before_raising_the_intent()
+    {
+        await HeadlessTestSession.RunAsync(async () =>
+        {
+            var host = new FakeApplicationHost();
+            host.DialogsService.Confirm = ConfirmResult.Accept;
+            var view = new TunnelListView();
+            view.AttachHost(host);
+            var deleted = new List<string>();
+            view.DeleteRequested += name => deleted.Add(name);
+            view.ShowTunnels([Row("wg0", "Down")], "wg0");
+
+            view.HandleCommand("delete");
+            await Task.Yield();
+
+            Assert.Equal(["wg0"], deleted);
+            Assert.Single(host.DialogsService.Requests);
+        });
+    }
+
+    [Fact]
+    public async Task A_cancelled_delete_raises_nothing()
+    {
+        await HeadlessTestSession.RunAsync(async () =>
+        {
+            var host = new FakeApplicationHost();
+            host.DialogsService.Confirm = ConfirmResult.Cancel;
+            var view = new TunnelListView();
+            view.AttachHost(host);
+            var deleted = 0;
+            view.DeleteRequested += _ => deleted++;
+            view.ShowTunnels([Row("wg0", "Down")], "wg0");
+
+            view.HandleCommand("delete");
+            await Task.Yield();
+
+            Assert.Equal(0, deleted);
+        });
+    }
+
+    [Fact]
+    public async Task The_export_command_raises_the_picker_path()
+    {
+        await HeadlessTestSession.RunAsync(async () =>
+        {
+            var host = new FakeApplicationHost();
+            host.FilesService.Save = "/tmp/exported.conf";
+            var view = new TunnelListView();
+            view.AttachHost(host);
+            var exported = new List<string>();
+            view.ExportRequested += path => exported.Add(path);
+            view.ShowTunnels([Row("wg0", "Down")], "wg0");
+
+            view.HandleCommand("export");
+            await Task.Yield();
+
+            Assert.Equal(["/tmp/exported.conf"], exported);
+        });
+    }
+
+    [Fact]
+    public async Task The_paste_command_reads_the_clipboard()
+    {
+        await HeadlessTestSession.RunAsync(async () =>
+        {
+            var host = new FakeApplicationHost();
+            host.ClipboardService.Text = "[Interface]\nAddress = 10.9.0.2/32\n";
+            var view = new TunnelListView();
+            view.AttachHost(host);
+            string? pasted = null;
+            view.ProfileTextPasted += text => pasted = text;
+
+            view.HandleCommand("paste");
+            await Task.Yield();
+
+            Assert.NotNull(pasted);
+            Assert.Contains("10.9.0.2/32", pasted, StringComparison.Ordinal);
         });
     }
 

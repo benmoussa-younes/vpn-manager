@@ -408,11 +408,17 @@ public sealed class MasterDetailIntegrationTests
             networkManager.Connections.Add(new NetworkManagerConnection("Corp", "wg0", false, ["user:alice"]));
         }
 
+        var state = new FakeStateStore();
+        if (withFile)
+        {
+            state.SeedCreated("wg0");
+        }
+
         var service = new TunnelService(
             store,
             new FakeRuntimeInspector(),
             TunnelScope.User,
-            new FakeStateStore(),
+            state,
             networkManager,
             "alice",
             importDirectory: Path.Combine(Path.GetTempPath(), "vpn-manager-pane-tests", Guid.NewGuid().ToString("N")));

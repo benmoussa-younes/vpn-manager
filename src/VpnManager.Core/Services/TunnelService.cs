@@ -727,11 +727,17 @@ public sealed class TunnelService
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
-        return IsImported(KnownTunnels().GetValueOrDefault(name));
+        var exists = _store.Exists(name);
+        if (!exists.TryGetValue(out var hasFile) || !hasFile)
+        {
+            return false;
+        }
+
+        return !IsCreated(KnownTunnels().GetValueOrDefault(name));
     }
 
-    private static bool IsImported(TunnelStateEntry? entry) =>
-        entry is not null && string.Equals(entry.Source, "imported", StringComparison.Ordinal);
+    private static bool IsCreated(TunnelStateEntry? entry) =>
+        entry is not null && string.Equals(entry.Source, "created", StringComparison.Ordinal);
 
     private static CoreError ImportedProfileImmutable(string name) =>
         WireGuardErrors.Configuration(
@@ -743,9 +749,9 @@ public sealed class TunnelService
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
         var entry = KnownTunnels().GetValueOrDefault(name);
-        return entry is null || IsImported(entry)
+        return !IsCreated(entry)
             ? new TunnelPolicy(AutoReconnect: entry?.AutoReconnect ?? true, DeriveDnsMode(name), [])
-            : new TunnelPolicy(entry.AutoReconnect, entry.DnsMode, entry.DnsSearchDomains);
+            : new TunnelPolicy(entry!.AutoReconnect, entry.DnsMode, entry.DnsSearchDomains);
     }
 
     public TunnelPolicy GetPolicy(string name, TunnelConfiguration configuration)
@@ -754,9 +760,9 @@ public sealed class TunnelService
         ArgumentNullException.ThrowIfNull(configuration);
 
         var entry = KnownTunnels().GetValueOrDefault(name);
-        return entry is null || IsImported(entry)
+        return !IsCreated(entry)
             ? new TunnelPolicy(AutoReconnect: entry?.AutoReconnect ?? true, PolicyDefaults.DnsMode(configuration), [])
-            : new TunnelPolicy(entry.AutoReconnect, entry.DnsMode, entry.DnsSearchDomains);
+            : new TunnelPolicy(entry!.AutoReconnect, entry.DnsMode, entry.DnsSearchDomains);
     }
 
     public Result<TunnelRoutingMode> RoutingMode(string name)
@@ -1143,6 +1149,8 @@ public sealed class TunnelService
         return written;
     }
 
+    private static string AddressPart(string address) => address.Split('/', 2)[0];
+
     private (string Address, string Name)? FindAddressCollision(TunnelConfiguration candidate)
     {
         var configured = _store.ListTunnelNames();
@@ -1151,7 +1159,7 @@ public sealed class TunnelService
             return null;
         }
 
-        var wanted = candidate.Interface.Addresses.ToHashSet(StringComparer.Ordinal);
+        var wanted = candidate.Interface.Addresses.Select(AddressPart).ToHashSet(StringComparer.Ordinal);
         foreach (var other in names)
         {
             if (string.Equals(other, candidate.Name, StringComparison.Ordinal))
@@ -1168,7 +1176,7 @@ public sealed class TunnelService
 
             foreach (var address in configuration.Interface.Addresses)
             {
-                if (wanted.Contains(address))
+                if (wanted.Contains(AddressPart(address)))
                 {
                     return (address, other);
                 }

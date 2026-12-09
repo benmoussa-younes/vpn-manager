@@ -147,6 +147,7 @@ public sealed class DnsRoutingMatrixTests
         var networkManager = new FakeNetworkManagerConnections();
         networkManager.Connections.Add(new NetworkManagerConnection("wg0", "wg0", true, ["user:alice"]));
         var state = new FakeApplicationStateStore();
+        state.SeedCreated("wg0");
         var service = new TunnelService(
             store,
             new FakeWireGuardRuntimeInspector(),

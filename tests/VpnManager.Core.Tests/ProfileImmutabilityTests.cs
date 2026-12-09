@@ -111,6 +111,52 @@ public sealed class ProfileImmutabilityTests
     }
 
     [Fact]
+    public void A_profile_without_a_state_entry_is_read_only()
+    {
+        var store = new FakeWireGuardConfigStore();
+        store.Files["wg0"] = TestData.SampleConfigText;
+        var state = new FakeApplicationStateStore();
+        var service = new TunnelService(store, new FakeWireGuardRuntimeInspector(), TunnelScope.User, state);
+        var configuration = TestData.SampleConfiguration();
+
+        var saved = service.Update(configuration with
+        {
+            Interface = configuration.Interface with { Mtu = 1300 },
+        });
+
+        Assert.True(saved.IsFailure);
+        Assert.Equal(WireGuardErrorCodes.ProfileImportedImmutable, saved.Error.Code);
+        Assert.Equal(NetworkManagerDnsMode.Profile, service.GetPolicy("wg0").DnsMode);
+    }
+
+    [Fact]
+    public void A_profile_whose_state_source_is_unknown_is_read_only()
+    {
+        var (service, _) = Build("unknown");
+        var configuration = TestData.SampleConfiguration();
+
+        var saved = service.Update(configuration);
+
+        Assert.True(saved.IsFailure);
+        Assert.Equal(WireGuardErrorCodes.ProfileImportedImmutable, saved.Error.Code);
+    }
+
+    [Fact]
+    public void Importing_a_profile_whose_address_uses_another_prefix_is_refused()
+    {
+        var (service, store) = Build("created");
+        store.External["/tmp/wg1.conf"] = TestData.SampleConfigText.Replace(
+            "10.10.0.11/32",
+            "10.10.0.11/24",
+            StringComparison.Ordinal);
+
+        var imported = service.Import("wg1", "/tmp/wg1.conf");
+
+        Assert.True(imported.IsFailure);
+        Assert.Equal(WireGuardErrorCodes.ConfigExists, imported.Error.Code);
+    }
+
+    [Fact]
     public void Importing_a_profile_whose_address_is_already_used_is_refused()
     {
         var (service, store) = Build("created");
