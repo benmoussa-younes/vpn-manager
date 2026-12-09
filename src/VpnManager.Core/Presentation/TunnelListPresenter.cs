@@ -77,8 +77,6 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         view.EditorKeyPairRequested += () => RunGuarded(GenerateKeyPairAsync);
         view.RenameSubmitted += input => RunGuarded(() => RenameAsync(input));
         view.PolicySubmitted += input => RunGuarded(() => ApplyPolicyAsync(input));
-        view.StateBackupRequested += BackupState;
-        view.StateRestoreRequested += path => RunGuarded(() => RestoreStateAsync(path));
     }
 
     public string? SelectedTunnel => _selectedName;
@@ -86,50 +84,6 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
     public Task? PendingOperation { get; private set; }
 
     private void Journal(string operation, string message) => _ = _journal?.Record(operation, message);
-
-    private void BackupState(string path)
-    {
-        if (_stateStore is null)
-        {
-            return;
-        }
-
-        var exported = _stateStore.Export(path);
-        if (!exported.IsSuccess)
-        {
-            ShowExpectedError(exported.Error, "backup");
-            return;
-        }
-
-        Journal("state.backup", "state backed up");
-        View.ShowToast("State backed up.");
-    }
-
-    private async Task RestoreStateAsync(string path)
-    {
-        if (_stateStore is null)
-        {
-            return;
-        }
-
-        var loaded = _stateStore.LoadFrom(path);
-        if (!loaded.TryGetValue(out var state))
-        {
-            ShowExpectedError(loaded.Error, "restore");
-            return;
-        }
-
-        var saved = _stateStore.Save(state);
-        if (!saved.IsSuccess)
-        {
-            ShowExpectedError(saved.Error, "restore");
-            return;
-        }
-
-        Journal("state.restore", "state restored");
-        View.ShowToast("State restored.");
-        await RefreshAsync().ConfigureAwait(true);
-    }
 
     private void ShowExpectedError(CoreError error, string operation)
     {

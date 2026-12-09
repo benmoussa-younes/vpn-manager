@@ -1,9 +1,12 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Media.Imaging;
 using Avalonia.VisualTree;
 using Core.Mvp.Services;
+using VpnManager.App.Controls;
 using VpnManager.App.Tests.Fakes;
 using VpnManager.App.Views;
 using VpnManager.Core.Model;
@@ -144,7 +147,30 @@ public sealed class TunnelListViewTests
 
             Assert.True(view.ActionRow.IsVisible);
             Assert.True(view.ConnectButton.IsVisible);
+            Assert.True(view.ConnectButton.Parent is Control { IsVisible: true });
             Assert.Equal("Disconnect", view.ConnectButton.Content);
+        });
+    }
+
+    [Fact]
+    public async Task The_bandwidth_graph_renders_with_zero_one_and_two_samples()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var graph = new BandwidthGraph { Width = 120, Height = 40 };
+            graph.Measure(new Size(120, 40));
+            graph.Arrange(new Rect(0, 0, 120, 40));
+            using var bitmap = new RenderTargetBitmap(new PixelSize(120, 40));
+
+            bitmap.Render(graph);
+            graph.Sample(1000, 0);
+            bitmap.Render(graph);
+            graph.Sample(2000, 500);
+            bitmap.Render(graph);
+            graph.Sample(0, 4000);
+            bitmap.Render(graph);
+
+            Assert.Equal(3, graph.SampleCount);
         });
     }
 
@@ -490,24 +516,6 @@ public sealed class TunnelListViewTests
             view.HandleCommand("export");
 
             Assert.Equal("/tmp/exported.conf", exported);
-        });
-    }
-
-    [Fact]
-    public async Task The_backup_command_raises_the_backup_path()
-    {
-        await HeadlessTestSession.RunAsync(() =>
-        {
-            var host = new FakeApplicationHost();
-            var view = new TunnelListView();
-            view.AttachHost(host);
-            host.FilesService.Save = "/tmp/state.json";
-            string? backedUp = null;
-            view.StateBackupRequested += path => backedUp = path;
-
-            view.HandleCommand("backup");
-
-            Assert.Equal("/tmp/state.json", backedUp);
         });
     }
 

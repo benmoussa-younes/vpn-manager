@@ -35,10 +35,6 @@ public interface ITunnelListView : IView
 
     event Action EditorKeyPairRequested;
 
-    event Action<string> StateBackupRequested;
-
-    event Action<string> StateRestoreRequested;
-
     void ShowTunnels(IReadOnlyList<TunnelListItem> tunnels, string? selectedName);
 
     void ShowTunnelTransfers(IReadOnlyDictionary<string, TransferView> transfers);

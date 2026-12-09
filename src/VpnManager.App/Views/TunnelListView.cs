@@ -64,6 +64,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
     private string _status = string.Empty;
     private string? _notice;
     private string? _error;
+    private string? _bandwidthName;
     private bool _suspendSelection;
     private bool _readOnly;
     private bool _busy;
@@ -120,13 +121,19 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         {
             Orientation = Orientation.Horizontal,
             Spacing = 6,
+            Children = { _cancel, _save },
+        };
+        var tunnelActions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 6,
             HorizontalAlignment = HorizontalAlignment.Right,
-            Children = { _connect, _cancel, _save },
+            Children = { _connect, editorActions },
         };
         var actions = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
-        Grid.SetColumn(editorActions, 1);
+        Grid.SetColumn(tunnelActions, 1);
         actions.Children.Add(documentActions);
-        actions.Children.Add(editorActions);
+        actions.Children.Add(tunnelActions);
 
         var actionRule = new Border
         {
@@ -267,10 +274,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
 
     public event Action? EditorKeyPairRequested;
 
-    public event Action<string>? StateBackupRequested;
-
-    public event Action<string>? StateRestoreRequested;
-
     public ListBox TunnelList => _tunnelList;
 
     internal EmptyState EmptyStateView => _emptyState;
@@ -352,12 +355,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
                 break;
             case "export":
                 _ = PickExportPathAsync();
-                break;
-            case "backup":
-                _ = PickBackupPathAsync();
-                break;
-            case "restore":
-                _ = PickRestorePathAsync();
                 break;
             default:
                 break;
@@ -453,6 +450,12 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
                 down.Text = string.Concat("\u2193 ", transfer.DownloadRate);
                 up.Text = string.Concat("\u2191 ", transfer.UploadRate);
             }
+        }
+
+        if (!string.Equals(_bandwidthName, _selectedName, StringComparison.Ordinal))
+        {
+            _bandwidth.Clear();
+            _bandwidthName = _selectedName;
         }
 
         if (_selectedName is not null && transfers.TryGetValue(_selectedName, out var selected))
@@ -662,7 +665,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
             return null;
         }
 
-        var label = "Interface name: letters, digits, _ = + . -, 15 characters at most.";
+        var label = "Interface name: letters, digits, _ = + . -, 15 characters at most, no '..'.";
         var tunnelName = defaults.TunnelName;
         while (true)
         {
@@ -684,7 +687,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
                 break;
             }
 
-            label = $"'{tunnelName}' is not a usable interface name. Letters, digits, _ = + . -, 15 characters at most.";
+            label = $"'{tunnelName}' is not a usable interface name. Letters, digits, _ = + . -, 15 characters at most, no '..'.";
         }
 
         var displayName = await host.Prompts.PromptAsync(
@@ -1066,36 +1069,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         if (answer == ConfirmResult.Accept)
         {
             DeleteRequested?.Invoke(name);
-        }
-    }
-
-    private async Task PickBackupPathAsync()
-    {
-        try
-        {
-            if (await PickSaveAsync("Back up the application state", "vpn-manager-state.json").ConfigureAwait(true) is { } path)
-            {
-                StateBackupRequested?.Invoke(path);
-            }
-        }
-        catch (Exception exception)
-        {
-            SetError(exception.Message);
-        }
-    }
-
-    private async Task PickRestorePathAsync()
-    {
-        try
-        {
-            if (await PickOpenAsync("Restore the application state").ConfigureAwait(true) is { } path)
-            {
-                StateRestoreRequested?.Invoke(path);
-            }
-        }
-        catch (Exception exception)
-        {
-            SetError(exception.Message);
         }
     }
 
