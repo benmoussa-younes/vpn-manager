@@ -11,7 +11,7 @@ namespace VpnManager.App.Tests;
 public sealed class ViewTests
 {
     [Fact]
-    public async Task TheRemovePeerButtonIsDestructive()
+    public async Task The_remove_peer_button_is_destructive()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -22,7 +22,7 @@ public sealed class ViewTests
     }
 
     [Fact]
-    public async Task TheEditorNeverShowsAStoredPrivateKey()
+    public async Task The_editor_never_shows_a_stored_private_key()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -37,7 +37,7 @@ public sealed class ViewTests
     }
 
     [Fact]
-    public async Task TheEditorReadsBackWhatTheOperatorTyped()
+    public async Task The_editor_reads_back_what_the_operator_typed()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -58,7 +58,7 @@ public sealed class ViewTests
     }
 
     [Fact]
-    public async Task TheEditorFieldsAreLabelledForAssistiveTechnology()
+    public async Task The_editor_fields_are_labelled_for_assistive_technology()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -75,7 +75,7 @@ public sealed class ViewTests
     }
 
     [Fact]
-    public async Task TheEditorMarksTheOffendingFieldAndClearsIt()
+    public async Task The_editor_marks_the_offending_field_and_clears_it()
     {
         await HeadlessTestSession.RunAsync(() =>
         {

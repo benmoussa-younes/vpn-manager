@@ -12,7 +12,7 @@ namespace VpnManager.App.Tests;
 public sealed class CliRunnerTests
 {
     [Fact]
-    public async Task StatusJsonListsTheProfileAndItsPolicy()
+    public async Task Status_json_lists_the_profile_and_its_policy()
     {
         var (runner, _, _, _) = CreateRunner(withConnection: false);
         using var output = new StringWriter();
@@ -27,7 +27,7 @@ public sealed class CliRunnerTests
     }
 
     [Fact]
-    public async Task PolicyPersistsAndAppliesToTheOwnedConnection()
+    public async Task Policy_persists_and_applies_to_the_owned_connection()
     {
         var (runner, _, networkManager, state) = CreateRunner(withConnection: true);
         using var output = new StringWriter();
@@ -46,7 +46,7 @@ public sealed class CliRunnerTests
     }
 
     [Fact]
-    public async Task AnExplicitEmptySearchListClearsTheStoredDomains()
+    public async Task An_explicit_empty_search_list_clears_the_stored_domains()
     {
         var (runner, _, networkManager, state) = CreateRunner(withConnection: true);
         state.State = new ApplicationState
@@ -77,7 +77,7 @@ public sealed class CliRunnerTests
     }
 
     [Fact]
-    public async Task ConnectAndDisconnectUseTheNetworkManagerSeam()
+    public async Task Connect_and_disconnect_use_the_network_manager_seam()
     {
         var (runner, _, networkManager, _) = CreateRunner(withConnection: true);
 
@@ -93,7 +93,7 @@ public sealed class CliRunnerTests
     }
 
     [Fact]
-    public async Task FixSysctlUsesTheRootActionSeam()
+    public async Task Fix_sysctl_uses_the_root_action_seam()
     {
         var (runner, rootActions, _, _) = CreateRunner(withConnection: false, rootAvailable: true);
         using var output = new StringWriter();
@@ -106,7 +106,7 @@ public sealed class CliRunnerTests
     }
 
     [Fact]
-    public async Task FixSysctlReportsAnUnavailableHelper()
+    public async Task Fix_sysctl_reports_an_unavailable_helper()
     {
         var (runner, _, _, _) = CreateRunner(withConnection: false, rootAvailable: false);
         using var output = new StringWriter();
@@ -118,7 +118,7 @@ public sealed class CliRunnerTests
     }
 
     [Fact]
-    public async Task AnInvalidCommandIsATypedUsageFailure()
+    public async Task An_invalid_command_is_a_typed_usage_failure()
     {
         var (runner, _, _, _) = CreateRunner(withConnection: false);
         using var output = new StringWriter();

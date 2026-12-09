@@ -17,7 +17,7 @@ namespace VpnManager.App.Tests;
 public sealed class DbusIntegrationTests
 {
     [Fact]
-    public async Task TheSessionServiceAnswersVersionAndStatus()
+    public async Task The_session_service_answers_version_and_status()
     {
         Assert.SkipUnless(
             PrivateBus,
@@ -48,7 +48,7 @@ public sealed class DbusIntegrationTests
     }
 
     [Fact]
-    public async Task TheServiceRefusesAnUnknownDnsMode()
+    public async Task The_service_refuses_an_unknown_dns_mode()
     {
         Assert.SkipUnless(
             PrivateBus,
@@ -73,7 +73,7 @@ public sealed class DbusIntegrationTests
     }
 
     [Fact]
-    public async Task ConnectingAnUnusableProfileIsAnErrorReply()
+    public async Task Connecting_an_unusable_profile_is_an_error_reply()
     {
         Assert.SkipUnless(
             PrivateBus,
@@ -99,7 +99,7 @@ public sealed class DbusIntegrationTests
     }
 
     [Fact]
-    public async Task AMalformedBodyIsRefusedAndTheServiceKeepsServing()
+    public async Task A_malformed_body_is_refused_and_the_service_keeps_serving()
     {
         Assert.SkipUnless(
             PrivateBus,
@@ -200,7 +200,7 @@ public sealed class DbusIntegrationTests
     }
 
     [Fact]
-    public async Task TheServiceNoticesWhenTheSessionBusCloses()
+    public async Task The_service_notices_when_the_session_bus_closes()
     {
         Assert.SkipUnless(
             PrivateBus,
@@ -226,7 +226,7 @@ public sealed class DbusIntegrationTests
     }
 
     [Fact]
-    public async Task TheQueryEndSessionIsAnsweredWithoutClosingTheWindow()
+    public async Task The_query_end_session_is_answered_without_closing_the_window()
     {
         Assert.SkipUnless(
             PrivateBus,
@@ -252,7 +252,7 @@ public sealed class DbusIntegrationTests
     }
 
     [Fact]
-    public async Task TheEndSessionClosesTheClientOnceAndACancelKeepsIt()
+    public async Task The_end_session_closes_the_client_once_and_a_cancel_keeps_it()
     {
         Assert.SkipUnless(
             PrivateBus,
@@ -291,7 +291,7 @@ public sealed class DbusIntegrationTests
     }
 
     [Fact]
-    public async Task TheStopSignalClosesTheClient()
+    public async Task The_stop_signal_closes_the_client()
     {
         Assert.SkipUnless(
             PrivateBus,
@@ -391,7 +391,7 @@ public sealed class DbusIntegrationTests
     }
 
     [Fact]
-    public async Task TheDesktopNotifierSendsTheAppNameTheSummaryAndTheBody()
+    public async Task The_desktop_notifier_sends_the_app_name_the_summary_and_the_body()
     {
         Assert.SkipUnless(
             PrivateBus,

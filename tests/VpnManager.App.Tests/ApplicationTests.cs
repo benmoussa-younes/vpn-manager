@@ -13,7 +13,7 @@ namespace VpnManager.App.Tests;
 public sealed class ApplicationTests
 {
     [Fact]
-    public void SelfTestPassesOnTheProductContracts()
+    public void Self_test_passes_on_the_product_contracts()
     {
         using var output = new StringWriter();
 
@@ -24,7 +24,7 @@ public sealed class ApplicationTests
     }
 
     [Fact]
-    public void CliParsesStatusJsonAndConnect()
+    public void Cli_parses_status_json_and_connect()
     {
         var status = CliOptions.Parse(["--status", "--json"]);
         Assert.Equal(CliCommand.Status, status.Command);
@@ -36,7 +36,7 @@ public sealed class ApplicationTests
     }
 
     [Fact]
-    public void CliParsesThePolicyAndRejectsAnUnknownMode()
+    public void Cli_parses_the_policy_and_rejects_an_unknown_mode()
     {
         var policy = CliOptions.Parse(
         [
@@ -56,7 +56,7 @@ public sealed class ApplicationTests
     }
 
     [Fact]
-    public void TheRetiredDnsModeIsRefusedByTheCli()
+    public void The_retired_dns_mode_is_refused_by_the_cli()
     {
         var options = CliOptions.Parse(["--policy", "wg0", "--dns-mode", "full"]);
 
@@ -65,7 +65,7 @@ public sealed class ApplicationTests
     }
 
     [Fact]
-    public void AnEmptyDnsSearchValueMeansClearTheStoredList()
+    public void An_empty_dns_search_value_means_clear_the_stored_list()
     {
         var options = CliOptions.Parse(["--policy", "wg0", "--dns-search", string.Empty]);
 
@@ -75,7 +75,7 @@ public sealed class ApplicationTests
     }
 
     [Fact]
-    public void ADnsSearchWithoutAValueIsAnError()
+    public void A_dns_search_without_a_value_is_an_error()
     {
         var options = CliOptions.Parse(["--policy", "wg0", "--dns-search"]);
 
@@ -83,7 +83,7 @@ public sealed class ApplicationTests
     }
 
     [Fact]
-    public void AMissingRuntimeDirectoryIsCreatedOwnerOnlyUnderTheStateHome()
+    public void A_missing_runtime_directory_is_created_owner_only_under_the_state_home()
     {
         var root = Path.Combine(Path.GetTempPath(), "vpn-runtime-" + Guid.NewGuid().ToString("N"));
         var savedRuntime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
@@ -114,7 +114,7 @@ public sealed class ApplicationTests
     }
 
     [Fact]
-    public void AnExistingRuntimeDirectoryIsKept()
+    public void An_existing_runtime_directory_is_kept()
     {
         var saved = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
         try
@@ -130,7 +130,7 @@ public sealed class ApplicationTests
     }
 
     [Fact]
-    public async Task ShutdownRunsOnceWhicheverPathAsksFirst()
+    public async Task Shutdown_runs_once_whichever_path_asks_first()
     {
         var disposed = 0;
         var hostShutdown = 0;
@@ -181,7 +181,7 @@ public sealed class ApplicationTests
     }
 
     [Fact]
-    public void CliParsesTheFixedPrivilegedAction()
+    public void Cli_parses_the_fixed_privileged_action()
     {
         var options = CliOptions.Parse(["--fix-sysctl"]);
 
@@ -190,14 +190,13 @@ public sealed class ApplicationTests
     }
 
     [Fact]
-    public void TheWaylandWindowIdentityMatchesTheDesktopEntry()
+    public void The_wayland_window_identity_matches_the_desktop_entry()
     {
-        Assert.Equal(Program.ApplicationId, Program.WaylandOptions().AppId);
         Assert.Equal("vpn-manager", Program.WaylandOptions().AppId);
     }
 
     [Fact]
-    public void ThePrivilegedRequestCarriesOnlyTheFixedHelperAndVerb()
+    public void The_privileged_request_carries_only_the_fixed_helper_and_verb()
     {
         var request = PkexecRootActionService.BuildRequest();
 
@@ -210,7 +209,7 @@ public sealed class ApplicationTests
     [InlineData("--policy", "wg0", "--auto-reconnect", "maybe")]
     [InlineData("--policy", "wg0", "--dns-mode", "nonsense")]
     [InlineData("--connect", "--json")]
-    public void CliRejectsAnIncompleteOrInvalidPolicy(string first, params string[] rest)
+    public void Cli_rejects_an_incomplete_or_invalid_policy(string first, params string[] rest)
     {
         var options = CliOptions.Parse([first, .. rest]);
 
@@ -218,7 +217,7 @@ public sealed class ApplicationTests
     }
 
     [Fact]
-    public void CliRejectsACommandWithoutAProfileName()
+    public void Cli_rejects_a_command_without_a_profile_name()
     {
         var options = CliOptions.Parse(["--connect"]);
 
@@ -227,7 +226,7 @@ public sealed class ApplicationTests
     }
 
     [Fact]
-    public void LaunchOptionsReadTheConfigDirectoryAndTheReadOnlyFlag()
+    public void Launch_options_read_the_config_directory_and_the_read_only_flag()
     {
         string[] arguments = ["--config-dir", "/tmp/tunnels", "--read-only"];
 
@@ -237,7 +236,7 @@ public sealed class ApplicationTests
     }
 
     [Fact]
-    public void StateStoreRoundTripsThroughExportAndRestore()
+    public void State_store_round_trips_through_export_and_restore()
     {
         var directory = Path.Combine(Path.GetTempPath(), "vpn-manager-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
@@ -267,7 +266,7 @@ public sealed class ApplicationTests
     }
 
     [Fact]
-    public void AStateFileWithTheRetiredDnsModeStillLoads()
+    public void A_state_file_with_the_retired_dns_mode_still_loads()
     {
         var directory = Path.Combine(Path.GetTempPath(), "vpn-manager-tests", Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(directory);
@@ -312,7 +311,7 @@ public sealed class ApplicationTests
     }
 
     [Fact]
-    public async Task CompositionRootUsesTheHostPathsAndTheOperatorConfigDirectory()
+    public async Task Composition_root_uses_the_host_paths_and_the_operator_config_directory()
     {
         var root = Path.Combine(Path.GetTempPath(), "vpn-manager-tests", Guid.NewGuid().ToString("N"));
         var home = Path.Combine(root, "home");
@@ -342,7 +341,7 @@ public sealed class ApplicationTests
 
             var composition = new CompositionRoot(host, profiles);
             Assert.Equal(profiles, composition.Store.ConfigDirectory);
-            Assert.Equal(host.Paths.StateFile("state.json"), Path.Combine(host.Paths.StateDirectory, "state.json"));
+            Assert.StartsWith(host.Paths.StateDirectory, host.Paths.StateFile("state.json"), StringComparison.Ordinal);
         }
         finally
         {

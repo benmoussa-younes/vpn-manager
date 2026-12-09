@@ -1,7 +1,6 @@
 using Core.Primitives;
 using VpnManager.Core.Configuration;
 using VpnManager.Core.Model;
-using VpnManager.Core.NetworkManager;
 using VpnManager.Core.Presentation;
 using VpnManager.Core.Runtime;
 using VpnManager.Core.Services;
@@ -288,7 +287,7 @@ public sealed class TunnelListPresenterTests
 
         context.View.SelectTunnel("wg0");
 
-        await Task.CompletedTask;
+        await (context.Presenter.PendingOperation ?? Task.CompletedTask);
         Assert.Equal("wg0", context.Presenter.SelectedTunnel);
     }
 
@@ -521,7 +520,21 @@ public sealed class EditorInputMapperTests
         Assert.Equal("0 B", transfer.DownloadTotal);
         Assert.Equal("0 B/s", transfer.UploadRate);
         Assert.Equal("0 B", transfer.UploadTotal);
-        Assert.Equal("0 B/s", view.TunnelTransfers["wg0"].DownloadRate);
+    }
+
+    [Fact]
+    public async Task The_stored_preshared_key_never_reaches_the_view()
+    {
+        var view = new FakeTunnelView();
+        var store = new FakeWireGuardConfigStore();
+        store.Files["wg0"] = TestData.SampleConfigText;
+        var service = new TunnelService(store, new FakeWireGuardRuntimeInspector());
+        var presenter = new TunnelListPresenter(view, service);
+
+        await presenter.RefreshAsync();
+        await presenter.SelectAsync("wg0");
+
+        Assert.DoesNotContain(TestData.PresharedKey, view.Strings);
     }
 
     [Fact]

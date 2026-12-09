@@ -7,7 +7,7 @@ namespace VpnManager.App.Tests;
 public sealed class PolicyViewTests
 {
     [Fact]
-    public async Task ThePolicyPageLoadsReadsAndSubmitsEveryField()
+    public async Task The_policy_page_loads_reads_and_submits_every_field()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -51,7 +51,7 @@ public sealed class PolicyViewTests
     }
 
     [Fact]
-    public async Task ThePolicyPageRaisesSaveAndCancel()
+    public async Task The_policy_page_raises_save_and_cancel()
     {
         await HeadlessTestSession.RunAsync(() =>
         {

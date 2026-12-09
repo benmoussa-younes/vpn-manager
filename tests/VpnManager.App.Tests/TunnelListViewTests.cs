@@ -14,7 +14,7 @@ namespace VpnManager.App.Tests;
 public sealed class TunnelListViewTests
 {
     [Fact]
-    public async Task TheSidebarListsRowsAndTheToolbarIsGone()
+    public async Task The_sidebar_lists_rows_and_the_toolbar_is_gone()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -31,7 +31,7 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
-    public async Task SelectingAProfileRaisesTheSelectionAndFillsThePaneHeader()
+    public async Task Selecting_a_profile_raises_the_selection_and_fills_the_pane_header()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -51,7 +51,7 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
-    public async Task TheEditorIsEmbeddedInThePaneInsteadOfANewPage()
+    public async Task The_editor_is_embedded_in_the_pane_instead_of_a_new_page()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -68,7 +68,7 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
-    public async Task ThePolicyCardIsEmbeddedAndAppliesOnChange()
+    public async Task The_policy_card_is_embedded_and_applies_on_change()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -89,7 +89,7 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
-    public async Task TheDisplayNameCommitsInline()
+    public async Task The_display_name_commits_inline()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -115,7 +115,7 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
-    public async Task AnUnsavedFormAsksBeforeTheSelectionMoves()
+    public async Task An_unsaved_form_asks_before_the_selection_moves()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -135,7 +135,7 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
-    public async Task AReadOnlySessionRefusesTheMutatingCommands()
+    public async Task A_read_only_session_refuses_the_mutating_commands()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -155,7 +155,7 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
-    public async Task RefreshAndDropRaiseTheSemanticEvents()
+    public async Task Refresh_and_drop_raise_the_semantic_events()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -176,7 +176,7 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
-    public async Task TheEmptyStateOffersAnImportAction()
+    public async Task The_empty_state_offers_an_import_action()
     {
         await HeadlessTestSession.RunAsync(async () =>
         {
@@ -197,7 +197,7 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
-    public async Task RowsCarryAnAutomationName()
+    public async Task Rows_carry_an_automation_name()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -228,7 +228,7 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
-    public async Task ClosingAsksToDisconnectWhenTheTunnelIsUp()
+    public async Task Closing_asks_to_disconnect_when_the_tunnel_is_up()
     {
         await HeadlessTestSession.RunAsync(async () =>
         {

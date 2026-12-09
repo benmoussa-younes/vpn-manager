@@ -200,7 +200,7 @@ public sealed class TunnelStatePollingTests
 
         // NotifyAsync swallows a failing notifier; without the guard the poll
         // would surface the failure to its caller.
-        await presenter.PollStateAsync();
+        Assert.False(await presenter.PollStateAsync());
     }
 
     private static (TunnelListPresenter Presenter, FakeNotifier Notifier, FakeConnectivityReader Connectivity) ConnectivityPresenter(

@@ -8,7 +8,7 @@ namespace VpnManager.App.Tests;
 public sealed class ShellWindowTests
 {
     [Fact]
-    public async Task TheShellComposesTheWindowAndTheProductContent()
+    public async Task The_shell_composes_the_window_and_the_product_content()
     {
         var root = Path.Combine(Path.GetTempPath(), "vpn-manager-shell-tests", Guid.NewGuid().ToString("N"));
         var home = Path.Combine(root, "home");
@@ -58,7 +58,7 @@ public sealed class ShellWindowTests
     }
 
     [Fact]
-    public void TheApplicationMenuKeepsOnlyTheFileActions()
+    public void The_application_menu_keeps_only_the_file_actions()
     {
         var ids = ShellWindow.ApplicationMenu(readOnly: false).Commands.Select(command => command.Id).ToArray();
 
@@ -66,7 +66,7 @@ public sealed class ShellWindowTests
     }
 
     [Fact]
-    public void ASessionEndMarksTheWatcherWithoutABus()
+    public void A_session_end_marks_the_watcher_without_a_bus()
     {
         using var watcher = new SessionEndWatcher();
 
@@ -76,7 +76,7 @@ public sealed class ShellWindowTests
     }
 
     [Fact]
-    public async Task TheWindowPlacementIsRememberedAcrossLaunches()
+    public async Task The_window_placement_is_remembered_across_launches()
     {
         var root = Path.Combine(Path.GetTempPath(), "vpn-manager-shell-tests", Guid.NewGuid().ToString("N"));
         var paths = new[]
@@ -120,7 +120,7 @@ public sealed class ShellWindowTests
     }
 
     [Fact]
-    public async Task ASessionEndClosesWithoutAConfirmationDialog()
+    public async Task A_session_end_closes_without_a_confirmation_dialog()
     {
         var root = Path.Combine(Path.GetTempPath(), "vpn-manager-shell-tests", Guid.NewGuid().ToString("N"));
         var home = Path.Combine(root, "home");
