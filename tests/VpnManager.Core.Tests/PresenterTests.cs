@@ -240,6 +240,24 @@ public sealed class TunnelListPresenterTests
     }
 
     [Fact]
+    public async Task Importing_opens_the_editor_with_the_imported_configuration()
+    {
+        var context = CreateContext();
+        context.Store.External["/tmp/wg7.conf"] = TestData.SampleConfigText;
+
+        await context.Presenter.ImportAsync("/tmp/wg7.conf");
+
+        Assert.True(context.View.EditorVisible);
+        Assert.NotNull(context.View.Editor);
+        Assert.Equal("wg7", context.View.Editor!.Name);
+        Assert.False(context.View.Editor.IsNew);
+        Assert.Equal("10.10.0.11/32", context.View.Editor.Addresses);
+        Assert.Equal("10.10.0.1", context.View.Editor.Dns);
+        Assert.Equal(2, context.View.Editor.Peers.Count);
+        Assert.Equal("wg7", context.View.SelectedName);
+    }
+
+    [Fact]
     public async Task Importing_an_unusable_file_is_shown_as_an_error()
     {
         var context = CreateContext();

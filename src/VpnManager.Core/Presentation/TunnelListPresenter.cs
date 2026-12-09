@@ -1003,6 +1003,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         View.ShowToast($"Imported as '{name}'.");
         Journal("tunnel.import", $"imported {name}");
         await RefreshAsync().ConfigureAwait(true);
+        await SelectAsync(name).ConfigureAwait(true);
     }
 
     /// <summary>Exports the selected tunnel's configuration to a file.</summary>
