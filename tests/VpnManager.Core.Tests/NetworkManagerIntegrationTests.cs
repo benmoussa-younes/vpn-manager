@@ -436,6 +436,28 @@ public sealed class NmcliNetworkManagerConnectionsTests
     }
 
     [Fact]
+    public async Task A_system_mode_clears_the_profile_resolver_and_restores_the_automatic_dns()
+    {
+        var runner = new FakeProcessRunner(_ => ProcessResult.Completed(0, string.Empty, string.Empty));
+        var connections = new NmcliNetworkManagerConnections(runner);
+
+        var result = await connections.ApplyDnsAsync(
+            "wg0",
+            ["10.10.0.1"],
+            ["corp.example"],
+            NetworkManagerDnsMode.System,
+            includeIpv6: false);
+
+        Assert.True(result.IsSuccess);
+        var modify = Assert.Single(runner.Requests, request => request.Arguments.Contains("modify"));
+        var command = string.Join(' ', modify.Arguments);
+        Assert.DoesNotContain("10.10.0.1", command, StringComparison.Ordinal);
+        Assert.DoesNotContain("corp.example", command, StringComparison.Ordinal);
+        Assert.Contains("ipv4.ignore-auto-dns no", command, StringComparison.Ordinal);
+        Assert.Contains("ipv4.dns-priority 0", command, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Connecting_applies_the_dns_before_the_autoconnect()
     {
         var store = new FakeWireGuardConfigStore();
