@@ -302,6 +302,19 @@ public sealed class NmcliNetworkManagerConnections : INetworkManagerConnections
                 .ToList();
         }
 
+        if (includeIpv6)
+        {
+            var method = await RunAsync(
+                ["-g", "ipv6.method", "connection", "show", connectionName],
+                cancellationToken).ConfigureAwait(false);
+            if (method.TryGetValue(out var value)
+                && (string.Equals(value.Trim(), "disabled", StringComparison.Ordinal)
+                    || string.Equals(value.Trim(), "ignore", StringComparison.Ordinal)))
+            {
+                includeIpv6 = false;
+            }
+        }
+
         Invalidate(connectionName);
 
         var arguments = new List<string> { "connection", "modify", connectionName };

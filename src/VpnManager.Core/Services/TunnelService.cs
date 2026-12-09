@@ -988,14 +988,6 @@ public sealed class TunnelService
         }
 
         var policy = GetPolicy(name);
-        var auto = await _networkManager
-            .SetAutoConnectAsync(connectionId, policy.AutoReconnect, priority: 0, cancellationToken)
-            .ConfigureAwait(false);
-        if (!auto.IsSuccess)
-        {
-            return auto;
-        }
-
         var includeIpv6 = configuration.Interface.Addresses
             .Select(address => address.Split('/', 2)[0])
             .Any(address => IPAddress.TryParse(address, out var parsed) &&
@@ -1013,6 +1005,14 @@ public sealed class TunnelService
         if (!applied.IsSuccess)
         {
             return applied;
+        }
+
+        var auto = await _networkManager
+            .SetAutoConnectAsync(connectionId, policy.AutoReconnect, priority: 0, cancellationToken)
+            .ConfigureAwait(false);
+        if (!auto.IsSuccess)
+        {
+            return auto;
         }
 
         if (!reapplyWhenActive)

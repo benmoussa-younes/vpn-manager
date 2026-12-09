@@ -36,6 +36,10 @@ public sealed class LoggingPolicyTests
             logger.Entries,
             entry => entry.Level == LogLevel.Warning
                 && entry.Message.Contains("tunnel.refresh failed: config.list", StringComparison.Ordinal));
+        Assert.Contains(
+            logger.Entries,
+            entry => entry.Level == LogLevel.Warning
+                && entry.Message.Contains("the profile list could not be read", StringComparison.Ordinal));
     }
 
     [Fact]

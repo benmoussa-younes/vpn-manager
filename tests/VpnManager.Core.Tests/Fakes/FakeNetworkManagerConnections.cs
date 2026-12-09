@@ -36,6 +36,9 @@ internal sealed class FakeNetworkManagerConnections : INetworkManagerConnections
     /// <summary>The DNS changes, in order.</summary>
     internal List<(string Name, IReadOnlyList<string> Dns, IReadOnlyList<string> Search, NetworkManagerDnsMode Mode, bool IncludeIpv6)> DnsChanges { get; } = [];
 
+    /// <summary>The policy calls in order, as <c>dns:&lt;name&gt;</c> or <c>autoconnect:&lt;name&gt;</c>.</summary>
+    internal List<string> Calls { get; } = [];
+
     /// <summary>When set, the policy calls fail with this error.</summary>
     internal CoreError? PolicyError { get; set; }
 
@@ -76,6 +79,7 @@ internal sealed class FakeNetworkManagerConnections : INetworkManagerConnections
         CancellationToken cancellationToken = default)
     {
         AutoConnectChanges.Add((connectionName, autoConnect, priority));
+        Calls.Add($"autoconnect:{connectionName}");
         return Task.FromResult(PolicyError is null
             ? Result<string>.Success(connectionName)
             : Result<string>.Failure(PolicyError));
@@ -90,6 +94,7 @@ internal sealed class FakeNetworkManagerConnections : INetworkManagerConnections
         CancellationToken cancellationToken = default)
     {
         DnsChanges.Add((connectionName, dnsEntries, searchDomains, mode, includeIpv6));
+        Calls.Add($"dns:{connectionName}");
         return Task.FromResult(PolicyError is null
             ? Result<string>.Success(connectionName)
             : Result<string>.Failure(PolicyError));

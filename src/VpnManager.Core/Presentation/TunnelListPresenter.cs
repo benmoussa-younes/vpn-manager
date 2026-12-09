@@ -164,7 +164,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
 
     private void ShowExpectedError(CoreError error, string operation)
     {
-        _logger?.Log(LogLevel.Warning, $"tunnel.{operation} failed: {error.Code}");
+        _logger?.Log(LogLevel.Warning, $"tunnel.{operation} failed: {error.Code}: {error.Message}");
         Journal($"tunnel.{operation}", $"failed: {error.Code}");
         View.SetError(error.Message);
     }
@@ -178,7 +178,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
 
     private void ShowEditorError(string fieldKey, CoreError error, string operation)
     {
-        _logger?.Log(LogLevel.Warning, $"tunnel.{operation} failed: {error.Code}");
+        _logger?.Log(LogLevel.Warning, $"tunnel.{operation} failed: {error.Code}: {error.Message}");
         Journal($"tunnel.{operation}", $"failed: {error.Code}");
         View.SetEditorError(fieldKey, error.Message);
     }
@@ -978,7 +978,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
             return;
         }
 
-        _logger?.Log(LogLevel.Warning, $"tunnel.close failed: {error.Code}");
+        _logger?.Log(LogLevel.Warning, $"tunnel.close failed: {error.Code}: {error.Message}");
         View.ShowError(error);
         Journal("tunnel.close", $"close failed: {error.Code}");
     }
