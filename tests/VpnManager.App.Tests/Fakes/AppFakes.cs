@@ -278,6 +278,8 @@ internal sealed class FakeNotifications : INotificationService
 
     internal List<(string Message, MessageSeverity Severity)> Banners { get; } = [];
 
+    public NotificationOptions Options { get; set; } = NotificationOptions.Default;
+
     public void Toast(string message, MessageSeverity severity = MessageSeverity.Information) => Toasts.Add((message, severity));
 
     public void Banner(string message, MessageSeverity severity = MessageSeverity.Error) => Banners.Add((message, severity));

@@ -36,6 +36,9 @@ and this project adheres to
 
 ### Changed
 
+- Core moves to `v0.4.2`: an expected failure is a dismissible banner at the top
+  instead of a corner toast, a success toast lasts ten seconds and sits at the
+  top centre, and the current DNS warning keeps the same banner.
 - Every expected failure logs its `CoreError` message beside its code.
 - The notice address is `younes.benmoussa@bit-crafts.com` everywhere.
 - The code and the scripts carry no comment except the two SPDX header lines.

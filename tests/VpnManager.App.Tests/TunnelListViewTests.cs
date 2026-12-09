@@ -279,7 +279,7 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
-    public async Task An_error_is_shown_as_a_toast()
+    public async Task An_error_is_shown_as_a_banner_and_cleared_by_the_next_success()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -289,7 +289,14 @@ public sealed class TunnelListViewTests
 
             view.SetError("nmcli failed with exit code 4");
 
-            Assert.Contains(host.NotificationsService.Toasts, toast => toast.Severity == MessageSeverity.Error);
+            var banner = Assert.Single(host.NotificationsService.Banners);
+            Assert.Equal(MessageSeverity.Error, banner.Severity);
+            Assert.Contains("nmcli failed", banner.Message, StringComparison.Ordinal);
+            Assert.Empty(host.NotificationsService.Toasts);
+
+            view.SetError(null);
+
+            Assert.Empty(host.NotificationsService.Banners);
         });
     }
 

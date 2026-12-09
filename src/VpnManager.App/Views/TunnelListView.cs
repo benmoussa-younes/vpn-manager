@@ -59,6 +59,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
     private string? _selectedName;
     private string _status = string.Empty;
     private string? _notice;
+    private string? _error;
     private bool _suspendSelection;
     private bool _readOnly;
     private bool _busy;
@@ -364,16 +365,11 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
 
     public void SetReadOnly(bool readOnly)
     {
-        var leftReadOnly = _readOnly && !readOnly;
         _readOnly = readOnly;
 
         _emptyState.Configure(EmptyHeading, EmptyDetail, readOnly ? string.Empty : EmptyAction);
 
-        if (leftReadOnly && _host is not null)
-        {
-            _host.Notifications.DismissBanner();
-        }
-
+        ShowBanner();
         _editor.IsEnabled = !readOnly;
         _policyView.IsEnabled = !readOnly;
         _displayName.IsEnabled = !readOnly;
@@ -390,19 +386,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         if (_host is null)
         {
             return;
-        }
-
-        if (_readOnly)
-        {
-            _host.Notifications.Banner(ReadOnlyMessage, MessageSeverity.Warning);
-        }
-        else if (_notice is { } notice)
-        {
-            _host.Notifications.Banner(notice, MessageSeverity.Warning);
-        }
-        else
-        {
-            _host.Notifications.DismissBanner();
         }
 
         var subtitle = _readOnly
@@ -575,18 +558,8 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
 
     public void SetError(string? message)
     {
-        if (_host is null)
-        {
-            return;
-        }
-
-        if (string.IsNullOrEmpty(message))
-        {
-            _host.Notifications.DismissBanner();
-            return;
-        }
-
-        _host.Notifications.Toast(message, MessageSeverity.Error);
+        _error = string.IsNullOrEmpty(message) ? null : message;
+        ShowBanner();
     }
 
     public void ShowError(CoreError error)
@@ -710,7 +683,35 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
     public void ShowDnsLeakWarning(string? message)
     {
         _notice = message;
-        Publish();
+        ShowBanner();
+    }
+
+    private void ShowBanner()
+    {
+        if (_host is null)
+        {
+            return;
+        }
+
+        if (_readOnly)
+        {
+            _host.Notifications.Banner(ReadOnlyMessage, MessageSeverity.Warning);
+            return;
+        }
+
+        if (_error is { } error)
+        {
+            _host.Notifications.Banner(error, MessageSeverity.Error);
+            return;
+        }
+
+        if (_notice is { } notice)
+        {
+            _host.Notifications.Banner(notice, MessageSeverity.Warning);
+            return;
+        }
+
+        _host.Notifications.DismissBanner();
     }
 
     public async Task<bool> ConfirmDnsLeakAsync(string message, CancellationToken cancellationToken = default)

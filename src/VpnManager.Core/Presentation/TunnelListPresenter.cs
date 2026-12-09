@@ -900,13 +900,14 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         }
 
         var aliasStored = true;
+        (CoreError Error, string Operation)? failure = null;
         if (!string.Equals(choice.DisplayName, choice.TunnelName, StringComparison.Ordinal))
         {
             var named = await _service.SetDisplayName(choice.TunnelName, choice.DisplayName).ConfigureAwait(true);
             if (named.IsFailure)
             {
                 aliasStored = false;
-                ShowExpectedError(named.Error, "import");
+                failure = (named.Error, "import");
             }
         }
 
@@ -922,8 +923,13 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
             var removed = await Task.Run(() => _service.RemoveSourceFile(sourcePath)).ConfigureAwait(true);
             if (removed.IsFailure)
             {
-                ShowExpectedError(removed.Error, "import");
+                failure = (removed.Error, "source");
             }
+        }
+
+        if (failure is { } problem)
+        {
+            ShowExpectedError(problem.Error, problem.Operation);
         }
     }
 

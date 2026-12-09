@@ -55,6 +55,13 @@ internal sealed class ShellWindow : IAsyncDisposable
             fileSystem));
 
         Window = host.CreateWindow();
+        Window.Notifications.Options = new NotificationOptions
+        {
+            ToastDuration = TimeSpan.FromSeconds(10),
+            ToastPlacement = NotificationPlacement.TopCenter,
+            IsToastStretched = true,
+            IsBannerDismissible = true,
+        };
         Window.Title = TunnelListView.ProductTitle;
         Window.Icon = LoadIcon("avares://vpn-manager/Assets/app-icon.png");
         Window.Width = 1200;
