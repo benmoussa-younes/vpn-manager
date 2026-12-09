@@ -13,7 +13,9 @@ The gate is `tools/scripts/binaries/gate.scs` and the only entry point. It runs
 the mandatory checks `tree`, `secrets`, `build`, `format`, `analyzers`, `tests`,
 `integration`, `aot`, `packaging`, `sbom`, `core`, `reuse`, `shellcheck`, `vpn`
 and `self`, writes `$TMPDIR/opencode/vpn-manager/logs/gate.log` and prints one
-`VERDICT` line. `bench` and `profile` are advisory. The `gate` skill holds the
+`VERDICT` line. `bench` and `profile` are advisory. `gate.scs release --tag
+vX.Y.Z` is the pre-tag check: the tag is signed, on `main`, matches the changelog
+version, and the `.deb` of that version exists. The `gate` skill holds the
 contract.
 
 ## Build and test

@@ -21,10 +21,11 @@ import "../modules/gate-shellcheck.scs" as gate_shellcheck
 import "../modules/gate-vpn.scs" as gate_vpn
 import "../modules/gate-self.scs" as gate_self
 import "../modules/gate-bench.scs" as gate_bench
+import "../modules/gate-release.scs" as gate_release
 import "../modules/gate-profile.scs" as gate_profile
 
 function usage() -> string {
-    return "usage: gate.scs [all|static|self|bench|profile|<check>] [--no-build] [--bench] [--log PATH] [--list] [--help]"
+    return "usage: gate.scs [all|static|self|bench|profile|release|<check>] [--tag TAG] [--no-build] [--bench] [--log PATH] [--list] [--help]"
 }
 
 function print_help() -> unit {
@@ -34,9 +35,11 @@ function print_help() -> unit {
     io.write_standard_output_line("  self      all, then prove the profile contract")
     io.write_standard_output_line("  bench     advisory benchmark entry")
     io.write_standard_output_line("  profile   advisory profiling entry")
+    io.write_standard_output_line("  release   verify a signed tag against the changelog and the artefact (--tag vX.Y.Z)")
     io.write_standard_output_line("  <check>   run one mandatory check by name")
     io.write_standard_output_line("  --list    print the mandatory check names")
     io.write_standard_output_line("  --log     write the step log to PATH")
+    io.write_standard_output_line("  --tag     the tag release verifies")
     io.write_standard_output_line("  --no-build / --bench")
 }
 
@@ -95,6 +98,9 @@ function run_route(name: string, base: path, options: map<string, string>) -> li
     if name == "profile" {
         return gate_profile.check(base, options)
     }
+    if name == "release" {
+        return gate_release.check(base, options)
+    }
     return ["no route for `{name}`"]
 }
 
@@ -128,7 +134,7 @@ function report_check(target: path, name: string, problems: list<string>) -> uni
 
 let base = repo.root_from(process.script_path())
 let mandatory = contract.mandatory()
-let mutable valid = ["all", "static", "self", "bench", "profile", "help"]
+let mutable valid = ["all", "static", "self", "bench", "profile", "release", "help"]
 for name in mandatory {
     if not valid.contains(name) {
         valid.append(name)
@@ -142,14 +148,21 @@ let mutable bench_flag = false
 let mutable list_only = false
 let mutable log_argument = ""
 let mutable log_expected = false
+let mutable tag_argument = ""
+let mutable tag_expected = false
 let mutable unknown: list<string> = []
 
 for argument in process.arguments() {
     if log_expected {
         log_argument = argument
         log_expected = false
+    } else if tag_expected {
+        tag_argument = argument
+        tag_expected = false
     } else if argument == "--log" {
         log_expected = true
+    } else if argument == "--tag" {
+        tag_expected = true
     } else if argument == "--no-build" {
         no_build = true
     } else if argument == "--bench" {
@@ -173,6 +186,9 @@ for argument in process.arguments() {
 
 if log_expected {
     refuse("option --log needs a path", "--log")
+}
+if tag_expected {
+    refuse("option --tag needs a tag", "--tag")
 }
 if unknown.length() > 0 {
     refuse("unknown option", unknown[0])
@@ -266,6 +282,7 @@ let no_build_value = match no_build {
 }
 let options: map<string, string> = {
     "no_build": no_build_value,
+    "tag": tag_argument,
 }
 
 let mutable first_problem = ""
