@@ -16,13 +16,6 @@ using VpnManager.Core.Presentation;
 
 namespace VpnManager.App.Views;
 
-/// <summary>
-/// The master-detail surface (MVP, passive view): a persistent sidebar of
-/// profiles and, on selection, the profile's editable pane. The pane embeds the
-/// configuration form, the policy card and the display name; the empty state and
-/// the drag-and-drop import stay at the surface level. The view holds no rules
-/// about tunnels, keys or files.
-/// </summary>
 public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
 {
     private const string ReadOnlyMessage =
@@ -34,7 +27,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
 
     private const string EmptyAction = "Import a profile\u2026";
 
-    /// <summary>The product name shown in the header bar and the window title.</summary>
     internal const string ProductTitle = "VPN Manager";
 
     private readonly ListBox _tunnelList = new() { SelectionMode = SelectionMode.Single, Background = Brushes.Transparent };
@@ -70,12 +62,10 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
     private bool _dirty;
     private bool _editorIsNew;
 
-    /// <summary>Initializes the master-detail surface: the profile sidebar and the editor pane.</summary>
     public TunnelListView()
     {
         _tunnelList.SelectionChanged += OnTunnelSelectionChanged;
 
-        // A `.conf` dropped anywhere on the page is imported.
         DragDrop.SetAllowDrop(this, true);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DropEvent, OnDrop);
@@ -85,7 +75,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         _emptyState.ActionRequested += () => HandleCommand("import");
         _emptyState.IsVisible = true;
 
-        // The editor and the policy card are embedded, not pushed as pages.
         _editor.SaveRequested += input => SaveRequested?.Invoke(input);
         _editor.CancelRequested += () => EditorCancelRequested?.Invoke();
         _editor.PeerAddRequested += () => EditorPeerAddRequested?.Invoke();
@@ -164,8 +153,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         paneHeader.Children.Add(headerLeft);
         paneHeader.Children.Add(_connect);
 
-        // Column 0 edits the profile, column 1 manages its peers. The peer card is
-        // owned by the editor but hosted here, so each column keeps its own width.
         var leftColumn = new StackPanel
         {
             Spacing = 16,
@@ -189,9 +176,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
             Margin = new Thickness(24),
             Children = { paneHeader, _columns, _editActions },
         };
-        // Stretch, not Centre: a centred panel measures with an infinite width,
-        // the star columns then collapse to the cards' desired width and the pane
-        // sits in the middle with empty sides. MaxWidth still caps a wide window.
         paneContent.MaxWidth = 1600;
         paneContent.HorizontalAlignment = HorizontalAlignment.Stretch;
         _pane = new ScrollViewer { Content = paneContent, IsVisible = false };
@@ -249,107 +233,73 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         Content = root;
     }
 
-    /// <inheritdoc />
     public event Action<bool>? BusyChanged;
 
-    /// <inheritdoc />
     public event Action? RefreshRequested;
 
-    /// <inheritdoc />
     public event Action<string>? TunnelSelected;
 
-    /// <inheritdoc />
     public event Action? CreateRequested;
 
-    /// <inheritdoc />
     public event Action<string>? DeleteRequested;
 
-    /// <inheritdoc />
     public event Action<TunnelRenameInput>? RenameSubmitted;
 
-    /// <inheritdoc />
     public event Action<TunnelPolicyInput>? PolicySubmitted;
 
-    /// <inheritdoc />
     public event Action<string>? ToggleRequested;
 
-    /// <inheritdoc />
     public event Action<string>? ImportRequested;
 
-    /// <inheritdoc />
     public event Action<string>? ProfileTextPasted;
 
-    /// <inheritdoc />
     public event Action<string>? ExportRequested;
 
-    /// <inheritdoc />
     public event Action<EditorInput>? SaveRequested;
 
-    /// <inheritdoc />
     public event Action? EditorCancelRequested;
 
-    /// <inheritdoc />
     public event Action? EditorPeerAddRequested;
 
-    /// <inheritdoc />
     public event Action<int>? EditorPeerRemoveRequested;
 
-    /// <inheritdoc />
     public event Action? EditorKeyPairRequested;
 
-    /// <summary>The operator chose a destination to back the application state up to.</summary>
     public event Action<string>? StateBackupRequested;
 
-    /// <summary>The operator chose a state document to restore from.</summary>
     public event Action<string>? StateRestoreRequested;
 
-    /// <summary>Gets the tunnel list control, for tests and layout checks.</summary>
     public ListBox TunnelList => _tunnelList;
 
-    /// <summary>Gets the centred empty state, for tests.</summary>
     internal EmptyState EmptyStateView => _emptyState;
 
-    /// <summary>Gets the editor currently open on the shell stack, or <see langword="null"/>.</summary>
     internal TunnelEditorView? OpenEditor => _editor;
 
-    /// <summary>Gets the embedded policy card, for tests.</summary>
     internal TunnelPolicyView PolicyView => _policyView;
 
-    /// <summary>Gets whether the inline display-name card is shown, for tests.</summary>
     internal bool DisplayCardVisible => _displayCard.IsVisible;
 
-    /// <summary>Gets the inline display-name box, for tests.</summary>
     internal TextBox DisplayNameBox => _displayName;
 
-    /// <summary>Gets the inline connect button, for tests.</summary>
     internal Button ConnectButton => _connect;
 
-    /// <summary>Gets the pane heading, for tests.</summary>
     internal TextBlock PaneNameText => _paneName;
 
-    /// <summary>Gets the scrolling pane, for tests.</summary>
     internal ScrollViewer DetailPane => _pane;
 
-    /// <summary>Gets the status line published as the shell subtitle.</summary>
     internal string Status => _status;
 
-    /// <summary>Gets a row's rendered transfer label ("down|up"), for tests.</summary>
-    /// <param name="name">The tunnel name.</param>
-    /// <returns>The two labels, or <see langword="null"/> when the row is absent.</returns>
     internal string? RowTransferText(string name) =>
         _rowTransfers.TryGetValue(name, out var transfer)
             ? string.Concat(transfer.Down.Text, "|", transfer.Up.Text)
             : null;
 
-    /// <summary>Gets or sets the file and clipboard seam, for tests.</summary>
     internal IFilePicker Picker
     {
         get => _picker ??= _host?.Files ?? throw new InvalidOperationException("The view is not attached to a host with a file picker.");
         set => _picker = value;
     }
 
-    /// <summary>Attaches the shell host the content drives.</summary>
-    /// <param name="host">The shell host.</param>
     public void AttachHost(IApplicationHost host)
     {
         ArgumentNullException.ThrowIfNull(host);
@@ -358,16 +308,10 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         Publish();
     }
 
-    /// <summary>
-    /// Routes a shell command id (toolbar or primary menu) to the intent it
-    /// names. The shell raises ids; the content maps them to the semantic events.
-    /// </summary>
-    /// <param name="id">The command id.</param>
     public void HandleCommand(string id)
     {
         ArgumentNullException.ThrowIfNull(id);
 
-        // The editor page publishes its own commands; when it is open, it owns them.
         if (id.StartsWith("editor.", StringComparison.Ordinal))
         {
             _editor?.HandleCommand(id);
@@ -408,14 +352,11 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         }
     }
 
-    /// <summary>Turns the read-only session on or off.</summary>
-    /// <param name="readOnly">Whether the session must not change anything.</param>
     public void SetReadOnly(bool readOnly)
     {
         var leftReadOnly = _readOnly && !readOnly;
         _readOnly = readOnly;
 
-        // The empty-state action mutates the store, so it is absent in read-only.
         _emptyState.Configure(EmptyHeading, EmptyDetail, readOnly ? string.Empty : EmptyAction);
 
         if (leftReadOnly && _host is not null)
@@ -434,7 +375,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         Publish();
     }
 
-    /// <summary>Republishes the chrome from the current state.</summary>
     public void Publish()
     {
         if (_host is null)
@@ -442,17 +382,11 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
             return;
         }
 
-        // A persistent, toned notice: the subtitle carries the text, the banner
-        // carries the severity. Re-asserted on every publish, so an error toast
-        // cannot silently erase it.
         if (_readOnly)
         {
             _host.Notifications.Banner(ReadOnlyMessage, MessageSeverity.Warning);
         }
 
-        // There is no toolbar: the actions live in the sidebar and the pane. The
-        // header keeps the product title and the status; the dot carries the
-        // unsaved-changes state of the configuration form.
         var subtitle = _readOnly ? ReadOnlyMessage : _status;
         _host.SetSnapshot(new ShellSnapshot(ProductTitle, subtitle, CommandSet.Empty, _busy)
         {
@@ -460,7 +394,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         });
     }
 
-    /// <inheritdoc />
     public void ShowTunnels(IReadOnlyList<TunnelListItem> tunnels, string? selectedName)
     {
         ArgumentNullException.ThrowIfNull(tunnels);
@@ -503,7 +436,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         Publish();
     }
 
-    /// <inheritdoc />
     public void ShowTunnelTransfers(IReadOnlyDictionary<string, TransferView> transfers)
     {
         ArgumentNullException.ThrowIfNull(transfers);
@@ -522,7 +454,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         UpdatePaneHeader();
     }
 
-    /// <inheritdoc />
     public void ShowEditor(EditorSnapshot editor)
     {
         ArgumentNullException.ThrowIfNull(editor);
@@ -548,17 +479,13 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         UpdatePaneHeader();
     }
 
-    /// <inheritdoc />
     public void UpdateEditorKeys(bool hasPrivateKey, string? publicKey) =>
         _editor.UpdateKeys(hasPrivateKey, publicKey);
 
-    /// <inheritdoc />
     public void AppendEditorPeerRow(EditorPeerInput peer) => _editor.AppendPeer(peer);
 
-    /// <inheritdoc />
     public void RemoveEditorPeerRow(int index) => _editor.RemovePeer(index);
 
-    /// <inheritdoc />
     public void HideEditor()
     {
         _editor.IsVisible = false;
@@ -578,7 +505,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         UpdatePaneHeader();
     }
 
-    /// <inheritdoc />
     public void ShowRename(TunnelRenameSnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -587,13 +513,10 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         _displayCard.IsVisible = !_editorIsNew;
     }
 
-    /// <inheritdoc />
     public void HideRename()
     {
-        // The display name is an inline field; there is no page to close.
     }
 
-    /// <inheritdoc />
     public void ShowPolicy(TunnelPolicySnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -602,7 +525,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         _policyView.IsVisible = !_editorIsNew;
     }
 
-    /// <inheritdoc />
     public void HidePolicy()
     {
         _policyView.IsVisible = false;
@@ -610,14 +532,12 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
 
     internal List<string> EditorErrors { get; } = [];
 
-    /// <inheritdoc />
     public void SetEditorError(string fieldKey, string message)
     {
         EditorErrors.Add($"{fieldKey}|{message}");
         _editor?.SetEditorError(fieldKey, message);
     }
 
-    /// <inheritdoc />
     public void SetStatus(string message)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -626,7 +546,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         Publish();
     }
 
-    /// <inheritdoc />
     public void ShowToast(string message)
     {
         ArgumentNullException.ThrowIfNull(message);
@@ -634,7 +553,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         _host?.Notifications.Toast(message, MessageSeverity.Success);
     }
 
-    /// <inheritdoc />
     public void SetError(string? message)
     {
         if (_host is null)
@@ -651,7 +569,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         _host.Notifications.Toast(message, MessageSeverity.Error);
     }
 
-    /// <inheritdoc />
     public void ShowError(CoreError error)
     {
         ArgumentNullException.ThrowIfNull(error);
@@ -659,7 +576,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         SetError(error.Message);
     }
 
-    /// <inheritdoc />
     public void SetBusy(bool busy)
     {
         _busy = busy;
@@ -667,7 +583,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         Publish();
     }
 
-    /// <inheritdoc />
     public void RestoreSelection(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
@@ -685,10 +600,8 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         UpdatePaneHeader();
     }
 
-    /// <inheritdoc />
     public bool IsDirty => _dirty;
 
-    /// <inheritdoc />
     public async Task<SavePromptChoice> ConfirmSaveAsync(string tunnelName, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tunnelName);
@@ -707,7 +620,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         return choice;
     }
 
-    /// <inheritdoc />
     public async Task<bool> ConfirmCloseAsync(IReadOnlyList<string> connectedNames, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(connectedNames);
@@ -718,8 +630,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
             return false;
         }
 
-        // The dialog always renders its own Cancel; a second one here would be a
-        // duplicate. The alternative stays hidden.
         var result = await host.Dialogs.ConfirmAsync(
             new ConfirmRequest(
                 "Disconnect the VPN and quit?",
@@ -730,7 +640,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         return result == ConfirmResult.Accept;
     }
 
-    /// <inheritdoc />
     public void ShowWindow() => _host?.ShowWindow();
 
     private static Border Card(string heading, Control content)
@@ -848,8 +757,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
 
         stack.Children.Add(rates);
 
-        // The outage note is part of the identity, above the rates: the two rate
-        // labels sit on the last line, so a changing value never reflows the row.
         var row = new Grid { Children = { stack } };
         AutomationProperties.SetName(row, string.Concat(tunnel.ShownName, ", ", tunnel.State));
         return row;
@@ -911,8 +818,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         HandleDrop(paths);
     }
 
-    /// <summary>Imports each dropped path; the profile parser validates the content.</summary>
-    /// <param name="paths">The dropped file paths.</param>
     internal void HandleDrop(IReadOnlyList<string> paths)
     {
         ArgumentNullException.ThrowIfNull(paths);
@@ -923,8 +828,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         }
     }
 
-    /// <summary>Opens the detail page for a tunnel, or updates the open one.</summary>
-    /// <param name="name">The tunnel name.</param>
     private void UpdatePaneHeader()
     {
         var item = _selectedName is null || _editorIsNew

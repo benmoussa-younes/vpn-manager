@@ -1,20 +1,11 @@
 namespace VpnManager.Core.Runtime;
 
-/// <summary>
-/// Reads the text of <c>resolvectl status &lt;link&gt;</c> into a
-/// <see cref="DnsState"/>. It is pure, so the containment verdict is tested without a
-/// resolver.
-/// </summary>
 public static class ResolvectlOutputParser
 {
     private const string ServersPrefix = "DNS Servers:";
     private const string DomainPrefix = "DNS Domain:";
     private const string DefaultRoutePrefix = "Default Route:";
 
-    /// <summary>Parses the status text.</summary>
-    /// <param name="text">The standard output of <c>resolvectl status</c>.</param>
-    /// <param name="state">The parsed state.</param>
-    /// <returns><see langword="true"/> when at least one DNS line was found.</returns>
     public static bool TryParse(string? text, out DnsState state)
     {
         state = null!;

@@ -1,13 +1,6 @@
 #!/usr/bin/env -S scripts run
 # SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
-# gate.scs — the only verification entry point of the VPN Manager repository.
-#
-#   tools/scripts/binaries/gate.scs [all|static|self|bench|profile|<check>]
-#       [--no-build] [--bench] [--log PATH] [--list] [--help]
-#
-# It parses once, runs the route modules and prints one verdict line. The log
-# is $TMPDIR/opencode/vpn-manager/logs/gate.log unless --log names another path.
 
 import "../modules/contract.scs" as contract
 import "../modules/repo.scs" as repo

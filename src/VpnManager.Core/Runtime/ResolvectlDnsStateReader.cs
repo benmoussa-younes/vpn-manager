@@ -5,25 +5,18 @@ using VpnManager.Core.Validation;
 
 namespace VpnManager.Core.Runtime;
 
-/// <summary>
-/// The resolver state over <c>resolvectl status &lt;link&gt;</c>. The probe is
-/// read-only: it reads where a link resolves names and never changes the resolver.
-/// </summary>
 public sealed class ResolvectlDnsStateReader : IDnsStateReader
 {
     private const string Executable = "resolvectl";
 
     private readonly IProcessRunner _runner;
 
-    /// <summary>Initializes the reader.</summary>
-    /// <param name="runner">The process seam.</param>
     public ResolvectlDnsStateReader(IProcessRunner runner)
     {
         ArgumentNullException.ThrowIfNull(runner);
         _runner = runner;
     }
 
-    /// <inheritdoc />
     public async Task<Result<DnsState>> ReadAsync(string interfaceName, CancellationToken cancellationToken = default)
     {
         if (!TunnelNameRules.IsValid(interfaceName))

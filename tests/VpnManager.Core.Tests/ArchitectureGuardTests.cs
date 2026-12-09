@@ -4,19 +4,12 @@ using VpnManager.Core.Services;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// Structural proofs the acceptance criteria ask for, expressed as tests so they
-/// run in the gate rather than in an ad-hoc shell command.
-/// </summary>
 public sealed class ArchitectureGuardTests
 {
-    /// <summary>The elevation program name, assembled at run time so it never appears here literally.</summary>
     private static string ElevationToken => string.Concat("su", "do");
 
-    /// <summary>The polkit elevation program name, assembled at run time so it never appears here literally.</summary>
     private static string PrivilegedToken => string.Concat("pk", "exec");
 
-    /// <summary>The alternative elevation program name, assembled at run time.</summary>
     private static string DoasToken => string.Concat("do", "as");
 
     [Fact]
@@ -39,8 +32,6 @@ public sealed class ArchitectureGuardTests
 
         Assert.Contains("Core", references);
         Assert.Contains("Core.IO", references);
-        // The passive-view contracts are UI-free, so the headless kernel may adopt
-        // them; the shell itself must stay out.
         Assert.Contains("Core.Mvp", references);
         Assert.DoesNotContain(references, name => name is "Core.UI" or "Core.CommandLine" or "Core.IO.Pipeline" or "Core.Serialization" or "Core.Units");
     }
@@ -100,8 +91,6 @@ public sealed class ArchitectureGuardTests
             .Select(RepositoryLayout.RelativePath)
             .ToArray();
 
-        // ADR 0007: one narrow seam may name the launcher; the rest of the app
-        // never elevates.
         Assert.Equal(["src/VpnManager.App/Privileges/PkexecRootActionService.cs"], offenders);
     }
 
@@ -160,7 +149,6 @@ public sealed class ArchitectureGuardTests
     }
 }
 
-/// <summary>Finds the repository root from the test output directory.</summary>
 internal static class RepositoryLayout
 {
     private static readonly Lazy<string> RootPath = new(FindRoot);

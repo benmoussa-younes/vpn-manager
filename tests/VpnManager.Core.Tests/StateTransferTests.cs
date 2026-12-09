@@ -8,7 +8,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>The presenter owns the state-transfer decision and the reload.</summary>
 public sealed class StateTransferTests
 {
     [Fact]

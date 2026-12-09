@@ -4,11 +4,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The failure arms of the process and notification boundaries: a best-effort
-/// contract that must swallow a refused spawn or a missing executable rather
-/// than propagate.
-/// </summary>
 public sealed class BoundaryCoverageTests
 {
     [Fact]

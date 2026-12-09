@@ -6,10 +6,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The display name is the NetworkManager connection id, so it must follow the
-/// rename in NetworkManager while the interface and the file keep the real name.
-/// </summary>
 public sealed class DisplayNameNetworkManagerTests
 {
     [Fact]

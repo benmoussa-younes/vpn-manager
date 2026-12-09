@@ -2,12 +2,6 @@ using System.Diagnostics;
 
 namespace VpnManager.App;
 
-/// <summary>
-/// A long-lived <c>nmcli monitor</c> process: NetworkManager pushes a line when a
-/// device or connection changes, so the window can refresh immediately instead of
-/// waiting for the next poll. The poll remains the fallback when the process cannot
-/// start or exits.
-/// </summary>
 internal sealed class NmcliNetworkManagerMonitor : IDisposable
 {
     private const string Executable = "/usr/bin/nmcli";
@@ -15,10 +9,8 @@ internal sealed class NmcliNetworkManagerMonitor : IDisposable
     private Process? _process;
     private int _disposed;
 
-    /// <summary>Raised on a non-empty monitor line; the subscriber marshals to its UI.</summary>
     internal event Action? Changed;
 
-    /// <summary>Starts the monitor; a failure leaves the polling fallback in place.</summary>
     internal void Start()
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
@@ -70,7 +62,6 @@ internal sealed class NmcliNetworkManagerMonitor : IDisposable
         Changed?.Invoke();
     }
 
-    /// <inheritdoc />
     public void Dispose()
     {
         if (Interlocked.Exchange(ref _disposed, 1) == 1)
@@ -94,7 +85,6 @@ internal sealed class NmcliNetworkManagerMonitor : IDisposable
         }
         catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
-            // The monitor is best effort; shutdown must not fail on it.
         }
         finally
         {

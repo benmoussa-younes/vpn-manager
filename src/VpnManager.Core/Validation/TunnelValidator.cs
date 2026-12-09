@@ -3,28 +3,12 @@ using VpnManager.Core.Model;
 
 namespace VpnManager.Core.Validation;
 
-/// <summary>
-/// The single validation entry point for a tunnel configuration. It refuses the
-/// first rule that fails with a specific code and an actionable message, so the
-/// editor can point at the offending field without guessing.
-/// </summary>
-/// <remarks>
-/// A message never contains key material: only the public key may be quoted
-/// back to the operator.
-/// </remarks>
 public static class TunnelValidator
 {
-    /// <summary>The smallest MTU the application accepts.</summary>
     public const int MinimumMtu = 576;
 
-    /// <summary>The largest MTU the application accepts.</summary>
     public const int MaximumMtu = 65535;
 
-    /// <summary>
-    /// Validates the whole configuration, returning the same instance on success.
-    /// </summary>
-    /// <param name="configuration">The configuration to check.</param>
-    /// <returns>The configuration, or the first failure.</returns>
     public static Result<TunnelConfiguration> Validate(TunnelConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);

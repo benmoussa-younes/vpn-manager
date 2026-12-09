@@ -11,7 +11,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>The presenter owns the view decisions: toggle, read-only, dirty forms and the journal.</summary>
 public sealed class PresentationPolicyTests
 {
     [Fact]

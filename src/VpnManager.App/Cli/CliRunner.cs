@@ -34,10 +34,6 @@ internal sealed partial class CliJsonContext : JsonSerializerContext
 {
 }
 
-/// <summary>
-/// The headless command implementation. It receives the domain service and writes
-/// only text or source-generated JSON, so it is testable without a display.
-/// </summary>
 internal sealed class CliRunner
 {
     private readonly TunnelService _service;

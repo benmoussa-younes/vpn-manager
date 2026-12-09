@@ -3,55 +3,36 @@ using VpnManager.Core.NetworkManager;
 
 namespace VpnManager.Core.Tests.Fakes;
 
-/// <summary>
-/// A NetworkManager boundary whose connections and outcome are chosen by the
-/// test, so the integration is exercised without a NetworkManager on the machine.
-/// </summary>
 internal sealed class FakeNetworkManagerConnections : INetworkManagerConnections
 {
-    /// <summary>The connections <c>nmcli</c> would report.</summary>
     internal List<NetworkManagerConnection> Connections { get; } = [];
 
-    /// <summary>The connection id changes, in order.</summary>
     internal List<(string Old, string New)> IdChanges { get; } = [];
 
-    /// <summary>The active devices reapplied, in order.</summary>
     internal List<string> Reapplied { get; } = [];
 
-    /// <summary>The connection ids activated, in order.</summary>
     internal List<string> Activated { get; } = [];
 
-    /// <summary>The connection ids deactivated, in order.</summary>
     internal List<string> Deactivated { get; } = [];
 
-    /// <summary>The connection ids ensured (imported), in order.</summary>
     internal List<string> Ensured { get; } = [];
 
-    /// <summary>The connection ids deleted, in order.</summary>
     internal List<string> Deleted { get; } = [];
 
-    /// <summary>The autoconnect changes, in order.</summary>
     internal List<(string Name, bool AutoConnect, int Priority)> AutoConnectChanges { get; } = [];
 
-    /// <summary>The DNS changes, in order.</summary>
     internal List<(string Name, IReadOnlyList<string> Dns, IReadOnlyList<string> Search, NetworkManagerDnsMode Mode, bool IncludeIpv6)> DnsChanges { get; } = [];
 
-    /// <summary>The policy calls in order, as <c>dns:&lt;name&gt;</c> or <c>autoconnect:&lt;name&gt;</c>.</summary>
     internal List<string> Calls { get; } = [];
 
-    /// <summary>When set, the policy calls fail with this error.</summary>
     internal CoreError? PolicyError { get; set; }
 
-    /// <summary>When set, the listing fails with this error.</summary>
     internal CoreError? ListError { get; set; }
 
-    /// <summary>When set, activation and deactivation fail with this error.</summary>
     internal CoreError? ChangeError { get; set; }
 
-    /// <summary>When set, a connection id change fails with this error.</summary>
     internal CoreError? IdChangeError { get; set; }
 
-    /// <summary>When set, ensuring a connection fails with this error.</summary>
     internal CoreError? EnsureError { get; set; }
 
     public Task<Result<IReadOnlyList<NetworkManagerConnection>>> ListWireGuardConnectionsAsync(CancellationToken cancellationToken = default) =>

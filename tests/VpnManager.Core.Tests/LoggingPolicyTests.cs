@@ -10,7 +10,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>The presenter decides the log level; the view only displays the result.</summary>
 public sealed class LoggingPolicyTests
 {
     [Fact]

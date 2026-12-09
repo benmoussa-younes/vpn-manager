@@ -8,10 +8,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The presenter owns every decision; these tests drive it with a recording view
-/// and assert both the decisions and the redaction boundary.
-/// </summary>
 public sealed class TunnelListPresenterTests
 {
     [Fact]
@@ -74,8 +70,6 @@ public sealed class TunnelListPresenterTests
 
         await context.Presenter.SaveAsync(CreateInput(privateKey: TestData.InterfacePrivateKey));
 
-        // The pane reloads the saved profile after the save; the editor stays
-        // visible with the stored values instead of closing to an empty page.
         Assert.True(context.View.EditorVisible);
         Assert.False(context.View.Editor!.IsNew);
         var write = Assert.Single(context.Store.Writes);
@@ -378,7 +372,6 @@ public sealed class TunnelListPresenterTests
         FakeWireGuardRuntimeInspector Inspector);
 }
 
-/// <summary>The editor text to domain mapping.</summary>
 public sealed class EditorInputMapperTests
 {
     [Fact]

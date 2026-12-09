@@ -7,11 +7,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The NetworkManager integration: the workstation product provisions the tunnel
-/// as an <c>nmcli</c> connection, so the application must read and toggle that
-/// source of truth rather than assume a wg-quick file.
-/// </summary>
 public sealed class NetworkManagerConnectionParserTests
 {
     [Fact]
@@ -48,7 +43,6 @@ public sealed class NetworkManagerConnectionParserTests
     }
 }
 
-/// <summary>The service and presenter over a fake NetworkManager.</summary>
 public sealed class NetworkManagerIntegrationTests
 {
     [Fact]
@@ -223,7 +217,6 @@ public sealed class NetworkManagerIntegrationTests
             networkManagerOwner: owner);
 }
 
-/// <summary>The real adapter over a scripted process seam.</summary>
 public sealed class NmcliNetworkManagerConnectionsTests
 {
     [Fact]
@@ -257,7 +250,6 @@ public sealed class NmcliNetworkManagerConnectionsTests
 
         await connections.ListWireGuardConnectionsAsync();
 
-        // A passive refresh spawns only the list call, no per-connection detail.
         Assert.Equal(afterFirst + 1, runner.Requests.Count);
     }
 

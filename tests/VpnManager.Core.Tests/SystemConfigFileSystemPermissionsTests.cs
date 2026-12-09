@@ -4,10 +4,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The real file-system adapter must keep configuration files, and the directory
-/// that holds them, owner-only: a configuration file carries a private key.
-/// </summary>
 public sealed class SystemConfigFileSystemPermissionsTests
 {
     [Fact]
@@ -103,7 +99,6 @@ public sealed class SystemConfigFileSystemPermissionsTests
             }
             catch (DirectoryNotFoundException)
             {
-                // Already gone.
             }
         }
     }

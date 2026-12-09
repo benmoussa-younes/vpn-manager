@@ -7,34 +7,21 @@ using VpnManager.Core.Validation;
 
 namespace VpnManager.Core.NetworkManager;
 
-/// <summary>
-/// The NetworkManager boundary over <c>nmcli</c>. It reads and toggles the
-/// WireGuard connections of the workstation, which the product provisions there
-/// instead of writing a <c>wg-quick</c> unit. No shell is involved: each verb is
-/// an argument vector.
-/// </summary>
 public sealed class NmcliNetworkManagerConnections : INetworkManagerConnections
 {
     private const string Executable = "nmcli";
 
     private readonly IProcessRunner _runner;
 
-    // The detail call (permissions, interface name) has no bulk form in nmcli, so the
-    // per-connection detail is cached; the app invalidates a name when it imports or
-    // deletes it. A passive refresh therefore spawns no detail process after the
-    // first one, instead of one per connection every poll.
     private readonly object _detailGate = new();
     private readonly Dictionary<string, NetworkManagerConnection> _detailCache = new(StringComparer.Ordinal);
 
-    /// <summary>Initializes the boundary.</summary>
-    /// <param name="runner">The process seam.</param>
     public NmcliNetworkManagerConnections(IProcessRunner runner)
     {
         ArgumentNullException.ThrowIfNull(runner);
         _runner = runner;
     }
 
-    /// <inheritdoc />
     public async Task<Result<IReadOnlyList<NetworkManagerConnection>>> ListWireGuardConnectionsAsync(CancellationToken cancellationToken = default)
     {
         var listed = await RunAsync(["-t", "-f", "NAME,TYPE,ACTIVE", "connection", "show"], cancellationToken).ConfigureAwait(false);
@@ -61,7 +48,6 @@ public sealed class NmcliNetworkManagerConnections : INetworkManagerConnections
 
             if (cached is not null)
             {
-                // The interface and the permissions are cached; the active flag is not.
                 connections.Add(cached with { IsActive = entry.IsActive });
             }
             else
@@ -114,7 +100,6 @@ public sealed class NmcliNetworkManagerConnections : INetworkManagerConnections
         return Result<NetworkManagerConnection>.Success(new NetworkManagerConnection(entry.Name, interfaceName, entry.IsActive, permissions));
     }
 
-    /// <inheritdoc />
     public async Task<Result<string>> EnsureAsync(
         string connectionName,
         string interfaceName,
@@ -132,7 +117,6 @@ public sealed class NmcliNetworkManagerConnections : INetworkManagerConnections
             return Result<string>.Failure(WireGuardErrors.NetworkManagerInvalidConnection(connectionName));
         }
 
-        // nmcli reads a positional path that starts with '-' as an option.
         if (configPath.StartsWith('-') || configPath.Contains('\0', StringComparison.Ordinal))
         {
             return Result<string>.Failure(WireGuardErrors.NetworkManagerInvalidPath(configPath));
@@ -140,16 +124,12 @@ public sealed class NmcliNetworkManagerConnections : INetworkManagerConnections
 
         Invalidate(connectionName);
 
-        // Replace only a connection this account owns: import cannot overwrite, and
-        // a foreign system connection must never be deleted by a user session.
         var listed = await ListWireGuardConnectionsAsync(cancellationToken).ConfigureAwait(false);
         if (!listed.TryGetValue(out var connections))
         {
             return Result<string>.Failure(listed.Error);
         }
 
-        // The id follows the display name, so the stable identity is the
-        // interface; a renamed connection must still be found here.
         var existing = connections.FirstOrDefault(connection =>
             string.Equals(connection.Name, connectionName, StringComparison.Ordinal) ||
             string.Equals(connection.InterfaceName, interfaceName, StringComparison.Ordinal));
@@ -160,9 +140,6 @@ public sealed class NmcliNetworkManagerConnections : INetworkManagerConnections
 
         if (existing is { IsActive: true })
         {
-            // Deleting a live connection would drop the tunnel; the caller applies
-            // the policy and activates it again, which NetworkManager treats as a
-            // no-op.
             return Result<string>.Success(existing.Name);
         }
 
@@ -181,8 +158,6 @@ public sealed class NmcliNetworkManagerConnections : INetworkManagerConnections
             return Result<string>.Failure(imported.Error);
         }
 
-        // `import` names the connection after the file stem; rename it, make it the
-        // owner's own manual connection, and pin the interface.
         var stem = Path.GetFileNameWithoutExtension(configPath);
         if (!IsSafeConnectionName(stem))
         {
@@ -204,7 +179,6 @@ public sealed class NmcliNetworkManagerConnections : INetworkManagerConnections
             : Result<string>.Failure(modified.Error);
     }
 
-    /// <inheritdoc />
     public async Task<Result<string>> SetAutoConnectAsync(
         string connectionName,
         bool autoConnect,
@@ -238,7 +212,6 @@ public sealed class NmcliNetworkManagerConnections : INetworkManagerConnections
             : Result<string>.Failure(result.Error);
     }
 
-    /// <inheritdoc />
     public async Task<Result<string>> ApplyDnsAsync(
         string connectionName,
         IReadOnlyList<string> dnsEntries,
@@ -294,9 +267,6 @@ public sealed class NmcliNetworkManagerConnections : INetworkManagerConnections
         var domains = search.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         if (mode == NetworkManagerDnsMode.Split)
         {
-            // A plain dns-search entry is only a search suffix: the resolver would
-            // still send every name to this link. The leading tilde makes each entry
-            // a routing domain, so only those names use the profile DNS.
             domains = domains
                 .Select(domain => domain.StartsWith('~') ? domain : string.Concat("~", domain))
                 .ToList();
@@ -368,7 +338,6 @@ public sealed class NmcliNetworkManagerConnections : INetworkManagerConnections
             : Result<string>.Failure(result.Error);
     }
 
-    /// <inheritdoc />
     public async Task<Result<string>> ReapplyAsync(string deviceName, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(deviceName);
@@ -384,7 +353,6 @@ public sealed class NmcliNetworkManagerConnections : INetworkManagerConnections
             : Result<string>.Failure(result.Error);
     }
 
-    /// <inheritdoc />
     public async Task<Result<string>> SetConnectionIdAsync(
         string connectionName,
         string newConnectionName,
@@ -409,15 +377,12 @@ public sealed class NmcliNetworkManagerConnections : INetworkManagerConnections
             : Result<string>.Failure(result.Error);
     }
 
-    /// <inheritdoc />
     public Task<Result<string>> ActivateAsync(string connectionName, CancellationToken cancellationToken = default) =>
         ChangeStateAsync("up", connectionName, cancellationToken);
 
-    /// <inheritdoc />
     public Task<Result<string>> DeactivateAsync(string connectionName, CancellationToken cancellationToken = default) =>
         ChangeStateAsync("down", connectionName, cancellationToken);
 
-    /// <inheritdoc />
     public async Task<Result<string>> DeleteAsync(string connectionName, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(connectionName);

@@ -1,6 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
-# sbom — render the dependency manifest as an SPDX 2.3 document.
 
 public function render(manifest: string) -> result<string, string> {
     let mutable packages: list<string> = []

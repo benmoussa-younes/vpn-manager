@@ -7,17 +7,11 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The defects the feature audit found and their guards. Both are regressions a
-/// later change could reintroduce silently.
-/// </summary>
 public sealed class CoreAuditTests
 {
     [Fact]
     public void A_malformed_line_does_not_echo_its_content_so_a_key_cannot_leak()
     {
-        // WHY: the literal is assembled so the repository's credential-shape scan
-        // does not flag a test fixture; the parser still receives the full string.
         const string keyMaterial = "AKIA" + "IOSFODNN7EXAMPLEsecretmaterial";
         var text = $"[Interface]\n{keyMaterial}\n";
 
@@ -57,7 +51,6 @@ public sealed class CoreAuditTests
 
         await presenter.SelectAsync("wg0");
 
-        // The pane loads the selected profile once; it never re-reads the others.
         Assert.Equal(afterRefresh + 1, store.ReadCount);
         Assert.Equal("wg0", presenter.SelectedTunnel);
     }

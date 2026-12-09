@@ -15,11 +15,6 @@ using VpnManager.Core.Presentation;
 
 namespace VpnManager.App;
 
-/// <summary>
-/// The product shell over the shared <see cref="CoreWindow"/>: it owns the
-/// presenter, the profile list, the primary menu and the polling loops. The
-/// shared shell owns the chrome, dialogs and notifications.
-/// </summary>
 internal sealed class ShellWindow : IAsyncDisposable
 {
     private static readonly TimeSpan TransferPollInterval = TimeSpan.FromSeconds(1);
@@ -66,16 +61,12 @@ internal sealed class ShellWindow : IAsyncDisposable
         Window.Height = 800;
         Window.MinWidth = 720;
         Window.MinHeight = 520;
-        // There is no tray: closing really quits, and asks before disconnecting a
-        // tunnel that is still up.
         Window.CloseBehavior = CloseBehavior.Quit;
 
         var placementPath = host.Paths.StateFile("window.json");
         _placement = new WindowPlacementService(Window, placementPath, atomicFiles, fileSystem);
         if (!File.Exists(placementPath))
         {
-            // First launch: let the shared placement code clamp the default size
-            // to the work area instead of overflowing a small screen.
             Window.Opened += (_, _) =>
                 Window.ApplyPlacement(new WindowPlacement(0, 0, 1200, 800, false));
         }
@@ -95,8 +86,6 @@ internal sealed class ShellWindow : IAsyncDisposable
             logger: _root.Logger,
             stateStore: root.StateStore);
 
-        // Closing or quitting disconnects the VPN; a session that is ending never
-        // shows that dialog.
         Window.ConfirmQuit = ConfirmCloseAsync;
         Window.ConfirmClose = ConfirmCloseAsync;
 
@@ -119,7 +108,6 @@ internal sealed class ShellWindow : IAsyncDisposable
                 }
                 catch (Exception)
                 {
-                    // The window is already closing; nothing left to do.
                 }
             });
         };
@@ -128,14 +116,11 @@ internal sealed class ShellWindow : IAsyncDisposable
         _ = StartSessionWatcherAsync();
     }
 
-    /// <summary>Gets the shell window the application lifetime hosts.</summary>
     internal CoreWindow Window { get; }
 
-    /// <summary>Gets or sets the delay the polling loops await; a test completes it at once.</summary>
     internal Func<TimeSpan, CancellationToken, Task> DelayAsync { get; set; } =
         static (delay, token) => Task.Delay(delay, token);
 
-    /// <summary>Applies the stored appearance preferences after the base theme is set.</summary>
     internal void ApplyAppearance()
     {
         try
@@ -148,8 +133,6 @@ internal sealed class ShellWindow : IAsyncDisposable
         }
     }
 
-    /// <summary>Stops the polling loops and disposes the presenter.</summary>
-    /// <returns>A task that completes when the presenter has released its resources.</returns>
     public async ValueTask DisposeAsync()
     {
         if (_disposed)
@@ -174,7 +157,6 @@ internal sealed class ShellWindow : IAsyncDisposable
         }
         catch (Exception)
         {
-            // A best-effort hint: without it the close still asks normally.
         }
     }
 
@@ -231,7 +213,6 @@ internal sealed class ShellWindow : IAsyncDisposable
                 }
                 catch (Exception)
                 {
-                    // A poll is best effort; the next one recovers.
                 }
             }
         }
@@ -248,7 +229,6 @@ internal sealed class ShellWindow : IAsyncDisposable
         }
         catch (Exception)
         {
-            // A monitor hint is best effort; the periodic poll recovers.
         }
     }
 
@@ -267,13 +247,10 @@ internal sealed class ShellWindow : IAsyncDisposable
 
             try
             {
-                // NetworkManager owns autoconnect; the old application retry would
-                // race it and is deliberately not called here.
                 await _presenter.PollStateAsync().ConfigureAwait(true);
             }
             catch (Exception)
             {
-                // The next poll recovers.
             }
         }
     }

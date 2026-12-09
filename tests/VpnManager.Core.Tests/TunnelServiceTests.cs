@@ -7,10 +7,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The application operations, exercised entirely through fakes: no privileged
-/// command runs and no configuration file outside memory is touched.
-/// </summary>
 public sealed class TunnelServiceTests
 {
     [Fact]

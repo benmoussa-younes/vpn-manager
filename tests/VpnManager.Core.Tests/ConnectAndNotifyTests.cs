@@ -10,7 +10,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>A notifier that records what it was asked to show.</summary>
 internal sealed class FakeNotifier : INotifier
 {
     internal List<(string Title, string Body)> Notifications { get; } = [];
@@ -22,10 +21,6 @@ internal sealed class FakeNotifier : INotifier
     }
 }
 
-/// <summary>
-/// Connecting and disconnecting through NetworkManager, and the GNOME notification
-/// the operator gets when the tunnel comes up or goes down.
-/// </summary>
 public sealed class ConnectAndNotifyTests
 {
     [Fact]
@@ -41,7 +36,6 @@ public sealed class ConnectAndNotifyTests
         Assert.True(result.IsSuccess);
         Assert.Equal("wg0", Assert.Single(networkManager.Ensured));
         Assert.Equal("wg0", Assert.Single(networkManager.Activated));
-        // The profile was rendered to a temporary file whose stem is the interface name.
         var export = Assert.Single(store.Exports);
         Assert.EndsWith("/wg0.conf", export.Path, StringComparison.Ordinal);
     }

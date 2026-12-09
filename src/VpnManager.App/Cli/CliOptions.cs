@@ -12,10 +12,6 @@ internal enum CliCommand
     FixSysctl = 5,
 }
 
-/// <summary>
-/// The headless command line: status, connect, disconnect and the per-profile
-/// auto-reconnect/DNS policy. It never starts Avalonia.
-/// </summary>
 internal sealed record CliOptions(
     CliCommand Command,
     bool Json = false,
@@ -114,8 +110,6 @@ internal sealed record CliOptions(
                 return new CliOptions(command, json, name, Error: "--dns-search expects a comma-separated list, or an empty value to clear it.");
             }
 
-            // An explicit empty value is a clear, not a missing option: the stored
-            // list is replaced with nothing.
             searchDomains = arguments[searchIndex + 1]
                 .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         }

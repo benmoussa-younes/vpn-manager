@@ -14,11 +14,6 @@ using VpnManager.Core.Presentation;
 
 namespace VpnManager.App.Views;
 
-/// <summary>
-/// The per-profile policy page (MVP, passive view): automatic reconnection, the
-/// DNS containment mode and the split-DNS routing domains. The actions live in
-/// the shell toolbar; the page only reads and writes its fields.
-/// </summary>
 public sealed class TunnelPolicyView : UserControl, IView
 {
     private const double LabelColumn = 140;
@@ -32,7 +27,6 @@ public sealed class TunnelPolicyView : UserControl, IView
     private bool _loadedReconnect;
     private int _loadedMode = (int)NetworkManagerDnsMode.Profile;
 
-    /// <summary>Initializes the policy page.</summary>
     public TunnelPolicyView()
     {
         _tunnel = new TextBlock
@@ -94,8 +88,6 @@ public sealed class TunnelPolicyView : UserControl, IView
         {
             UpdateSearchEnabled();
 
-            // The selector can commit the value loaded from the snapshot after
-            // Load has returned; that must not look like a policy change.
             if (_loading || _mode.SelectedIndex == _loadedMode)
             {
                 return;
@@ -115,29 +107,20 @@ public sealed class TunnelPolicyView : UserControl, IView
         UpdateSearchEnabled();
     }
 
-    /// <summary>Raised when a policy control changed.</summary>
     public event Action? Changed;
 
-    /// <summary>Raised when the operator saved the policy.</summary>
     public event Action<TunnelPolicyInput>? SaveRequested;
 
-    /// <summary>Raised when the operator dismissed the page.</summary>
     public event Action? CancelRequested;
 
-    /// <summary>Gets the reconnection check box, for tests.</summary>
     internal CheckBox ReconnectBox => _reconnect;
 
-    /// <summary>Gets the DNS mode selector, for tests.</summary>
     internal ComboBox ModeBox => _mode;
 
-    /// <summary>Gets the search-domains box, for tests.</summary>
     internal TextBox SearchBox => _search;
 
-    /// <summary>Gets the tunnel this page edits, for tests.</summary>
     internal string TunnelName => _name;
 
-    /// <summary>Sets the fields from the snapshot.</summary>
-    /// <param name="snapshot">The policy currently stored.</param>
     public void Load(TunnelPolicySnapshot snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -164,9 +147,6 @@ public sealed class TunnelPolicyView : UserControl, IView
 
     private void UpdateSearchEnabled()
     {
-        // Split routes only the listed domains to the profile DNS; in Profile and
-        // System the list changes nothing, so the field is disabled rather than
-        // silently ignored.
         _search.IsEnabled = _mode.SelectedIndex == (int)NetworkManagerDnsMode.Split;
     }
 
@@ -178,17 +158,12 @@ public sealed class TunnelPolicyView : UserControl, IView
         }
     }
 
-    /// <summary>Reads the fields back as the policy input.</summary>
-    /// <returns>The values as they are in the fields.</returns>
     public TunnelPolicyInput ReadInput() => new(
         _name,
         _reconnect.IsChecked == true,
         (NetworkManagerDnsMode)Math.Clamp(_mode.SelectedIndex, 0, 3),
         ParseDomains(_search.Text ?? string.Empty));
 
-    /// <summary>Handles one of the page's own shell command ids.</summary>
-    /// <param name="id">The command id.</param>
-    /// <returns><see langword="true"/> when the id was the page's.</returns>
     public bool HandleCommand(string id)
     {
         ArgumentNullException.ThrowIfNull(id);
@@ -206,8 +181,6 @@ public sealed class TunnelPolicyView : UserControl, IView
         }
     }
 
-    /// <summary>Publishes the page's chrome and commands to the shell.</summary>
-    /// <param name="host">The shell host.</param>
     public void PublishSnapshot(IViewHost host)
     {
         ArgumentNullException.ThrowIfNull(host);
@@ -222,18 +195,14 @@ public sealed class TunnelPolicyView : UserControl, IView
             ])));
     }
 
-    /// <inheritdoc />
     public void SetBusy(bool busy)
     {
-        // The shell's busy overlay is driven by the presenter's operation.
     }
 
-    /// <inheritdoc />
     public void ShowError(CoreError error)
     {
         ArgumentNullException.ThrowIfNull(error);
 
-        // The presenter reports a policy failure in the shell banner.
     }
 
     private static string[] ParseDomains(string text) => text

@@ -1,12 +1,4 @@
 #!/bin/sh
-# Build the Debian binary package from the working copy.
-#
-# The build is a Native AOT publish staged into a dpkg tree and packed with
-# dpkg-deb, so it needs no debhelper. The debian/ directory remains the policy
-# source for a future signed source package.
-#
-# Prerequisites: the .NET SDK pinned by global.json, a clang toolchain (Native
-# AOT), dpkg-deb, and the pinned Core clone in build-dependencies/core.
 set -eu
 
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
@@ -87,15 +79,11 @@ Description: per-user WireGuard client for Debian GNOME
  polkit helper.
 EOF
 
-# dh expands the token when it builds the source package; this manual package
-# has no debhelper, so the staged script must not carry it.
 sed '/^#DEBHELPER#$/d' "$repo/packaging/debian/vpn-manager.postinst" > "$pkg/DEBIAN/postinst"
 chmod 0755 "$pkg/DEBIAN/postinst"
 cp "$repo/packaging/debian/vpn-manager.lintian-overrides" "$pkg/usr/share/lintian/overrides/vpn-manager"
 gzip -9 -n -c "$repo/packaging/debian/changelog" > "$pkg/usr/share/doc/vpn-manager/changelog.Debian.gz"
 
-# Debian files are world-readable: the source tree may carry the operator's
-# group umask, so the staged modes are fixed here instead of trusted.
 find "$pkg" -type d -exec chmod 0755 {} +
 find "$pkg" -type f -exec chmod 0644 {} +
 chmod 0755 "$pkg/usr/lib/vpn-manager/vpn-manager"

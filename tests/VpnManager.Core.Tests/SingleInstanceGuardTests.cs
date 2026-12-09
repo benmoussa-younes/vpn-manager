@@ -2,7 +2,6 @@ using VpnManager.Core.Services;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>The single-instance guard.</summary>
 public sealed class SingleInstanceGuardTests
 {
     [Fact]

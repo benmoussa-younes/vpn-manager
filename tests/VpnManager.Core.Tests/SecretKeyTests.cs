@@ -2,10 +2,6 @@ using VpnManager.Core.Model;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The redaction contract: a key cannot reach a log line or a view through
-/// string formatting, and reading it requires the one explicit call.
-/// </summary>
 public sealed class SecretKeyTests
 {
     [Fact]

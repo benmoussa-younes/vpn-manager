@@ -4,10 +4,6 @@ using VpnManager.Core.Validation;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The routing-domain, table and fwmark rules the deployment uses, and the
-/// round-trip that keeps the mode directives intact.
-/// </summary>
 public sealed class ConfigurationCompletenessTests
 {
     [Theory]

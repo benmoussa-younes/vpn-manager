@@ -44,10 +44,8 @@ internal sealed class FakeConfigStore : IWireGuardConfigStore
 
     internal List<(string Name, string Content)> Writes { get; } = [];
 
-    /// <summary>When set, the profile listing fails with this error.</summary>
     internal CoreError? ListError { get; set; }
 
-    /// <summary>When set, the profile listing throws instead of returning a result.</summary>
     internal bool ThrowOnList { get; set; }
 
     public string GetConfigPath(string tunnelName) => Path.Combine(ConfigDirectory, string.Concat(tunnelName, ".conf"));
@@ -101,7 +99,6 @@ internal sealed class FakeRuntimeInspector : IWireGuardRuntimeInspector
 
     internal Dictionary<string, WireGuardInterface> Interfaces { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>When set, the interface listing fails with this error.</summary>
     internal CoreError? NamesError { get; set; }
 
     public Task<Result<IReadOnlyList<string>>> ListInterfaceNamesAsync(CancellationToken cancellationToken = default) =>
@@ -373,7 +370,6 @@ internal sealed class FakeNavigation : INavigationHost
 
 internal sealed class FakeTray : ITrayService
 {
-    // The product has no tray; the host contract still requires the member.
     public void Show(string toolTip, CommandSet menu)
     {
     }

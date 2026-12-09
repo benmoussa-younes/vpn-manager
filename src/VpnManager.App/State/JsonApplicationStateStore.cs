@@ -6,11 +6,6 @@ using VpnManager.Core.State;
 
 namespace VpnManager.App.State;
 
-/// <summary>
-/// The application state as one typed JSON document through
-/// <see cref="JsonSettingsStore{T}"/>: atomic, owner-only and bounded. The same
-/// document can be exported to, and restored from, an arbitrary path.
-/// </summary>
 internal sealed class JsonApplicationStateStore : IApplicationStateStore
 {
     private const string StateName = "state.json";
@@ -39,7 +34,6 @@ internal sealed class JsonApplicationStateStore : IApplicationStateStore
             fileSystem);
     }
 
-    /// <inheritdoc />
     public Result<ApplicationState> Load()
     {
         var state = _store.Load();
@@ -48,8 +42,6 @@ internal sealed class JsonApplicationStateStore : IApplicationStateStore
             return Result<ApplicationState>.Success(state);
         }
 
-        // A missing file is an empty state; an existing one that did not load is a
-        // corrupt file the caller reports instead of silently overwriting.
         return File.Exists(_path)
             ? Result<ApplicationState>.Failure(new CoreError(
                 "state.corrupt",
@@ -57,7 +49,6 @@ internal sealed class JsonApplicationStateStore : IApplicationStateStore
             : Result<ApplicationState>.Success(new ApplicationState());
     }
 
-    /// <inheritdoc />
     public Result<string> Save(ApplicationState state)
     {
         ArgumentNullException.ThrowIfNull(state);
@@ -73,7 +64,6 @@ internal sealed class JsonApplicationStateStore : IApplicationStateStore
         }
     }
 
-    /// <inheritdoc />
     public Result<string> Export(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -100,7 +90,6 @@ internal sealed class JsonApplicationStateStore : IApplicationStateStore
         }
     }
 
-    /// <inheritdoc />
     public Result<ApplicationState> LoadFrom(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
@@ -126,7 +115,6 @@ internal sealed class JsonApplicationStateStore : IApplicationStateStore
     }
 }
 
-/// <summary>The source-generated JSON context, so serialization stays AOT-safe.</summary>
 [JsonSourceGenerationOptions(
     WriteIndented = true,
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,

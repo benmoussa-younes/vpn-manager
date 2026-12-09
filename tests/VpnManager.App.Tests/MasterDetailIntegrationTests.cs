@@ -12,10 +12,6 @@ using VpnManager.Core.Services;
 
 namespace VpnManager.App.Tests;
 
-/// <summary>
-/// The pane driven by the real presenter and service: selection, save, cancel,
-/// policy on change, foreign connections and the read-only surface.
-/// </summary>
 public sealed class MasterDetailIntegrationTests
 {
     [Fact]

@@ -4,38 +4,17 @@ using VpnManager.Core.Model;
 
 namespace VpnManager.Core.Configuration;
 
-/// <summary>
-/// Reads the wg-quick configuration text format into a
-/// <see cref="TunnelConfiguration"/>.
-/// </summary>
-/// <remarks>
-/// The format is the one <c>wg-quick</c> documents: an <c>[Interface]</c>
-/// section followed by zero or more <c>[Peer]</c> sections, <c>Key = Value</c>
-/// lines, <c>#</c> comments, and repeated <c>Address</c>, <c>DNS</c>,
-/// <c>AllowedIPs</c> and hook lines. A <c># Name = …</c> comment that directly
-/// precedes a <c>[Peer]</c> header becomes that peer's label. A key the format
-/// does not define is refused rather than silently dropped.
-/// </remarks>
 public static class WireGuardConfigParser
 {
     private const string InterfaceSection = "[Interface]";
     private const string PeerSection = "[Peer]";
 
-    /// <summary>The largest configuration text the parser accepts.</summary>
     public const int MaximumTextLength = 1_048_576;
 
-    /// <summary>The largest number of source lines the parser accepts.</summary>
     public const int MaximumLines = 10_000;
 
-    /// <summary>The largest number of peers the parser accepts.</summary>
     public const int MaximumPeers = 1_000;
 
-    /// <summary>
-    /// Parses configuration text into a configuration named <paramref name="name"/>.
-    /// </summary>
-    /// <param name="name">The tunnel name, normally the configuration file stem.</param>
-    /// <param name="text">The configuration text.</param>
-    /// <returns>The parsed configuration, or a failure naming the offending line.</returns>
     public static Result<TunnelConfiguration> Parse(string name, string? text)
     {
         if (text is null)
@@ -66,9 +45,6 @@ public static class WireGuardConfigParser
 
             if (line.Content.Length == 0)
             {
-                // A '# Name = x' comment directly after a [Peer] header, before
-                // any key, labels that peer. The same comment directly before the
-                // header is handled when the header is read.
                 if (currentPeer is not null
                     && currentPeer.Label is null
                     && !currentPeer.HasAnyKey
@@ -107,8 +83,6 @@ public static class WireGuardConfigParser
             var separator = line.Content.IndexOf('=', StringComparison.Ordinal);
             if (separator <= 0)
             {
-                // The line content is deliberately not echoed: a malformed line may
-                // be a bare private key, and an error message may be shown or logged.
                 return Failure($"Line {lineNumber}: expected 'Key = Value'.");
             }
 
@@ -151,12 +125,6 @@ public static class WireGuardConfigParser
     private static Result<TunnelConfiguration> Failure(string message) =>
         Result<TunnelConfiguration>.Failure(WireGuardErrors.Configuration(WireGuardErrorCodes.ConfigParseError, message));
 
-    /// <summary>
-    /// Reads the interface name declared by a <c># Name = …</c> comment placed
-    /// directly under <c>[Interface]</c>, which is how this application writes it.
-    /// </summary>
-    /// <param name="text">The configuration text.</param>
-    /// <returns>The declared name, or <see langword="null"/> when there is none.</returns>
     public static string? ReadDeclaredName(string? text)
     {
         if (text is null || text.Length > MaximumTextLength)

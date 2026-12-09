@@ -2,7 +2,6 @@ using VpnManager.Core.Validation;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>The primitive text rules, each with a boundary and a refusal.</summary>
 public sealed class WireGuardKeyTests
 {
     [Fact]
@@ -12,11 +11,11 @@ public sealed class WireGuardKeyTests
     public void A_derived_public_key_of_the_same_shape_is_valid() => Assert.True(WireGuardKey.IsValid(TestData.DerivedPublicKey));
 
     [Theory]
-    [InlineData("yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk")]   // 43 characters
-    [InlineData("yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk==")] // 45 characters
-    [InlineData("yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBm==")]  // 44 characters decoding to 31 bytes
-    [InlineData("yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk!")] // illegal base64 character
-    [InlineData("yAnz5TF+lXXJte14tji3zlM q+hd2rYUIgJBgB3fBmk=")] // embedded whitespace
+    [InlineData("yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk")]
+    [InlineData("yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk==")]
+    [InlineData("yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBm==")]
+    [InlineData("yAnz5TF+lXXJte14tji3zlMNq+hd2rYUIgJBgB3fBmk!")]
+    [InlineData("yAnz5TF+lXXJte14tji3zlM q+hd2rYUIgJBgB3fBmk=")]
     [InlineData("")]
     public void A_malformed_key_is_refused(string candidate) => Assert.False(WireGuardKey.IsValid(candidate));
 
@@ -32,18 +31,17 @@ public sealed class WireGuardKeyTests
     }
 }
 
-/// <summary>The tunnel name is both a file stem and a kernel interface name.</summary>
 public sealed class TunnelNameRulesTests
 {
     [Theory]
     [InlineData("a")]
     [InlineData("wg0")]
-    [InlineData("abcdefghijklmno")] // exactly 15
+    [InlineData("abcdefghijklmno")]
     [InlineData("wg-0_x+y=z.a")]
     public void A_usable_name_is_accepted(string name) => Assert.True(TunnelNameRules.IsValid(name));
 
     [Theory]
-    [InlineData("abcdefghijklmnop")] // 16 characters
+    [InlineData("abcdefghijklmnop")]
     [InlineData("wg/0")]
     [InlineData("wg 0")]
     [InlineData("wg0\n")]
@@ -64,7 +62,6 @@ public sealed class TunnelNameRulesTests
     }
 }
 
-/// <summary>Address, endpoint and resolver text.</summary>
 public sealed class NetworkTextTests
 {
     [Theory]
@@ -97,8 +94,8 @@ public sealed class NetworkTextTests
     [Theory]
     [InlineData("vpn.example.com:51820")]
     [InlineData("1.2.3.4:51820")]
-    [InlineData("1.2.3.4:1")]      // boundary: smallest usable port
-    [InlineData("1.2.3.4:65535")]  // boundary: largest usable port
+    [InlineData("1.2.3.4:1")]
+    [InlineData("1.2.3.4:65535")]
     [InlineData("[2001:db8::1]:51820")]
     public void A_usable_endpoint_is_accepted(string value) => Assert.True(NetworkText.IsValidEndpoint(value));
 
@@ -109,7 +106,7 @@ public sealed class NetworkTextTests
     [InlineData("1.2.3.4:abc")]
     [InlineData(":51820")]
     [InlineData("1.2.3.4:")]
-    [InlineData("2001:db8::1:51820")] // IPv6 must be bracketed
+    [InlineData("2001:db8::1:51820")]
     [InlineData("vpn example com:51820")]
     [InlineData("")]
     public void An_endpoint_that_is_not_host_colon_port_is_refused(string value) =>

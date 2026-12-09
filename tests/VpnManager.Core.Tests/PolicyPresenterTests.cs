@@ -6,7 +6,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>The inline policy card: what it shows and what an edit stores.</summary>
 public sealed class PolicyPresenterTests
 {
     [Fact]

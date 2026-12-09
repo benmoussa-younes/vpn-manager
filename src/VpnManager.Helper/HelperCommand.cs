@@ -2,10 +2,6 @@ using Core.Results;
 
 namespace VpnManager.Helper;
 
-/// <summary>
-/// The fixed verbs the privileged helper accepts. It never takes an executable,
-/// a path or a command fragment from the caller.
-/// </summary>
 internal enum HelperVerb
 {
     None = 0,
@@ -38,11 +34,6 @@ internal readonly record struct HelperCommand(HelperVerb Verb, string? Error)
     }
 }
 
-/// <summary>
-/// The one privileged operation of 0.1.0: set and verify the full-tunnel
-/// reverse-path sysctl. The path is fixed; no caller-supplied path or command is
-/// accepted.
-/// </summary>
 internal static class SrcValidMark
 {
     internal const string Path = "/proc/sys/net/ipv4/conf/all/src_valid_mark";

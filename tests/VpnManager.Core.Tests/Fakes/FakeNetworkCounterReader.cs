@@ -4,10 +4,8 @@ using VpnManager.Core.Runtime;
 
 namespace VpnManager.Core.Tests.Fakes;
 
-/// <summary>An in-memory kernel counter reader, so a transfer rate is deterministic.</summary>
 internal sealed class FakeNetworkCounterReader : INetworkCounterReader
 {
-    /// <summary>Counters keyed by interface name.</summary>
     internal Dictionary<string, NetworkCounters> Counters { get; } = new(StringComparer.Ordinal);
 
     public Result<NetworkCounters> Read(string interfaceName) =>

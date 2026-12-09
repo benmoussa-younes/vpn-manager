@@ -4,32 +4,16 @@ using VpnManager.Core.Runtime;
 
 namespace VpnManager.App.Diagnostics;
 
-/// <summary>
-/// The display-free path of the published binary. It never touches Avalonia, so
-/// it runs on a headless machine; it is how the Native AOT build is started and
-/// checked when no window can be rendered.
-/// </summary>
 public static class DiagnosticsCommand
 {
-    /// <summary>The command-line flag that selects this path.</summary>
     public const string Flag = "--diagnostics";
 
-    /// <summary>Decides whether the flag is present.</summary>
-    /// <param name="arguments">The command-line arguments.</param>
-    /// <returns><see langword="true"/> when diagnostics were requested.</returns>
     public static bool IsRequested(string[] arguments)
     {
         ArgumentNullException.ThrowIfNull(arguments);
         return arguments.Contains(Flag, StringComparer.Ordinal);
     }
 
-    /// <summary>
-    /// Reports what the process can observe: the configuration directory, the
-    /// kernel interfaces and the tunnels of the per-user configuration.
-    /// </summary>
-    /// <param name="output">Where to write.</param>
-    /// <param name="root">The composed object graph.</param>
-    /// <returns>Always 0: a missing directory is a finding, not a failure.</returns>
     public static async Task<int> RunAsync(TextWriter output, CompositionRoot root)
     {
         ArgumentNullException.ThrowIfNull(output);

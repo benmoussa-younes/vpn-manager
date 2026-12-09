@@ -9,12 +9,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The DNS mode and the routing mode are independent: each of the three DNS
-/// modes must behave the same whether the profile's AllowedIPs are a full
-/// tunnel or a mesh. The routing mode itself comes from the configuration; the
-/// policy only applies the DNS.
-/// </summary>
 public sealed class DnsRoutingMatrixTests
 {
     private const string FullConfig = TestData.SampleConfigText;

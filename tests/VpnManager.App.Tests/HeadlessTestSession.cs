@@ -4,7 +4,6 @@ using Avalonia.Headless;
 
 namespace VpnManager.App.Tests;
 
-/// <summary>One shared headless Avalonia session for the UI tests.</summary>
 internal static class HeadlessTestSession
 {
     private static readonly Lazy<HeadlessUnitTestSession> Session = new(

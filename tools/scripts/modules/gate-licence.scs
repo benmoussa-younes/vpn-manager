@@ -1,6 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
-# gate-licence — `reuse lint` and the root licence surfaces.
 
 import "./repo.scs" as repo
 import "./reuse.scs" as reuse

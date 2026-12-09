@@ -6,14 +6,8 @@ using VpnManager.Core.Model;
 
 namespace VpnManager.Core.Storage;
 
-/// <summary>
-/// The real file-system adapter. A profile is read with a bounded, no-follow
-/// read and written through the platform atomic writer, so it is never observed
-/// half-written and a new file is owner-only.
-/// </summary>
 public sealed class SystemConfigFileSystem : IConfigFileSystem
 {
-    /// <summary>The largest profile the store will read.</summary>
     public const long MaximumConfigurationBytes = 1_048_576;
 
     private static readonly UTF8Encoding StrictUtf8 = new(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true);
@@ -21,9 +15,6 @@ public sealed class SystemConfigFileSystem : IConfigFileSystem
     private readonly IAtomicFileWriterFactory _atomicFiles;
     private readonly IFileSystem _fileSystem;
 
-    /// <summary>Initializes the adapter over the platform ports.</summary>
-    /// <param name="atomicFiles">The atomic writer factory.</param>
-    /// <param name="fileSystem">The file-system port used for a pinned no-follow read.</param>
     public SystemConfigFileSystem(IAtomicFileWriterFactory atomicFiles, IFileSystem fileSystem)
     {
         ArgumentNullException.ThrowIfNull(atomicFiles);
@@ -33,13 +24,10 @@ public sealed class SystemConfigFileSystem : IConfigFileSystem
         _fileSystem = fileSystem;
     }
 
-    /// <inheritdoc />
     public bool FileExists(string path) => File.Exists(path);
 
-    /// <inheritdoc />
     public bool DirectoryExists(string path) => Directory.Exists(path);
 
-    /// <inheritdoc />
     public bool CreateDirectory(string path)
     {
         try
@@ -53,7 +41,6 @@ public sealed class SystemConfigFileSystem : IConfigFileSystem
         }
     }
 
-    /// <inheritdoc />
     public Result<IReadOnlyList<string>> ListFileNames(string directory)
     {
         try
@@ -69,13 +56,10 @@ public sealed class SystemConfigFileSystem : IConfigFileSystem
         }
     }
 
-    /// <inheritdoc />
     public Result<string> ReadAllText(string path)
     {
         try
         {
-            // /proc and /sys report a zero size for a readable pseudo-file; the
-            // bounded descriptor read is for ordinary profile files only.
             if (IsPseudoFile(path))
             {
                 using var stream = File.OpenRead(path);
@@ -149,7 +133,6 @@ public sealed class SystemConfigFileSystem : IConfigFileSystem
         }
     }
 
-    /// <inheritdoc />
     public Result<string> WriteAllText(string path, string contents)
     {
         ArgumentNullException.ThrowIfNull(contents);
@@ -194,7 +177,6 @@ public sealed class SystemConfigFileSystem : IConfigFileSystem
         }
     }
 
-    /// <inheritdoc />
     public Result<string> DeleteFile(string path)
     {
         try

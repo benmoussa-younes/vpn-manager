@@ -2,10 +2,6 @@ using VpnManager.Core.Runtime;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// Parsing <c>wg show</c> text: the real shape, the boundaries of the counters
-/// and the handshake clock, and a refusal for structurally broken text.
-/// </summary>
 public sealed class WireGuardShowParserTests
 {
     [Fact]

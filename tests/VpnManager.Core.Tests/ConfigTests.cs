@@ -4,10 +4,6 @@ using VpnManager.Core.Model;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The wg-quick text format: a realistic file round-trips unchanged, and every
-/// malformed shape is refused with the line number named.
-/// </summary>
 public sealed class WireGuardConfigParserTests
 {
     [Fact]
@@ -148,8 +144,6 @@ public sealed class WireGuardConfigParserTests
         Assert.Equal(WireGuardErrorCodes.ConfigUnsupportedKey, error.Code);
         Assert.Contains("Line 4", error.Message, StringComparison.Ordinal);
 
-        // The key text is deliberately not echoed: a malformed line can put key
-        // material where a key name would be, and a message may be shown or logged.
         Assert.DoesNotContain("Foo", error.Message, StringComparison.Ordinal);
     }
 
@@ -282,7 +276,6 @@ public sealed class WireGuardConfigParserTests
     }
 }
 
-/// <summary>The canonical writer, including the shape of its output.</summary>
 public sealed class WireGuardConfigWriterTests
 {
     [Fact]

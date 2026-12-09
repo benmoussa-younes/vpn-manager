@@ -3,7 +3,6 @@ using VpnManager.Core.State;
 
 namespace VpnManager.Core.Tests.Fakes;
 
-/// <summary>An operation journal that records its lines in memory.</summary>
 internal sealed class FakeOperationJournal : IOperationJournal
 {
     internal List<(string Operation, string Message)> Entries { get; } = [];

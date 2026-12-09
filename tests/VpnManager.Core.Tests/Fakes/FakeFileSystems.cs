@@ -4,28 +4,18 @@ using VpnManager.Core.Storage;
 
 namespace VpnManager.Core.Tests.Fakes;
 
-/// <summary>
-/// An in-memory <see cref="IConfigFileSystem"/>. The denials are scripted, which
-/// is how the root-only <c>/etc/wireguard</c> behaviour is tested without root.
-/// </summary>
 internal sealed class FakeConfigFileSystem : IConfigFileSystem
 {
-    /// <summary>Path to content.</summary>
     internal Dictionary<string, string> Files { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>Directories whose listing is refused.</summary>
     internal HashSet<string> DeniedDirectories { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>Files whose read or delete is refused.</summary>
     internal HashSet<string> DeniedFiles { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>Directories that do not exist.</summary>
     internal HashSet<string> MissingDirectories { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>Every write, in order.</summary>
     internal List<(string Path, string Contents)> Writes { get; } = [];
 
-    /// <summary>The permission failure the fake produces.</summary>
     internal static CoreError Denied(string path) =>
         new(WireGuardErrorCodes.ConfigPermissionDenied, $"simulated denial for '{path}'");
 
@@ -98,49 +88,33 @@ internal sealed class FakeConfigFileSystem : IConfigFileSystem
     }
 }
 
-/// <summary>
-/// An in-memory <see cref="IWireGuardConfigStore"/> for the service and presenter
-/// tests. It records what was written and can refuse by name.
-/// </summary>
 internal sealed class FakeWireGuardConfigStore : IWireGuardConfigStore
 {
     internal FakeWireGuardConfigStore(string directory = "/etc/wireguard") => ConfigDirectory = directory;
 
     public string ConfigDirectory { get; }
 
-    /// <summary>Whether reading a tunnel crosses an elevation boundary.</summary>
 
-    /// <summary>Tunnel name to configuration text.</summary>
     internal Dictionary<string, string> Files { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>Names whose read is refused.</summary>
     internal HashSet<string> DeniedReads { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>Names whose write is refused.</summary>
     internal HashSet<string> DeniedWrites { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>External paths that exist, for import and export.</summary>
     internal Dictionary<string, string> External { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>External paths considered to already exist but unreadable.</summary>
     internal HashSet<string> ExistingExternal { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>When set, the listing fails with this error.</summary>
     internal CoreError? ListError { get; set; }
 
-    /// <summary>When set, the listing throws instead of returning a result.</summary>
     internal bool ThrowOnList { get; set; }
 
-    /// <summary>When set, the existence check fails with this error.</summary>
     internal CoreError? ExistsError { get; set; }
 
-    /// <summary>Every successful write, in order.</summary>
     internal List<(string Name, string Contents)> Writes { get; } = [];
 
-    /// <summary>The number of times a configuration text was requested.</summary>
     internal int ReadCount { get; private set; }
 
-    /// <summary>Every successful export, in order.</summary>
     internal List<(string Path, string Contents)> Exports { get; } = [];
 
     internal static CoreError Denied(string name) =>

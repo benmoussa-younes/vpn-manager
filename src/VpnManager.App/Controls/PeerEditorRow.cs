@@ -6,12 +6,6 @@ using VpnManager.Core.Presentation;
 
 namespace VpnManager.App.Controls;
 
-/// <summary>
-/// One editable peer in the tunnel editor: six labelled fields in a two-column
-/// grid, plus a remove button. The fields stack vertically so the row stretches to
-/// the editor width instead of forcing a horizontal scroll. It only carries text in
-/// and out; the presenter validates and decides.
-/// </summary>
 public sealed class PeerEditorRow : UserControl
 {
     private readonly TextBox _label;
@@ -22,7 +16,6 @@ public sealed class PeerEditorRow : UserControl
     private readonly TextBox _keepalive;
     private readonly Button _remove;
 
-    /// <summary>Initializes an empty peer row.</summary>
     public PeerEditorRow()
     {
         var grid = new Grid
@@ -65,19 +58,14 @@ public sealed class PeerEditorRow : UserControl
         Content = grid;
     }
 
-    /// <summary>Raised when the operator asked to remove this row.</summary>
     public event Action? RemoveRequested;
 
-    /// <summary>Raised when a field of this row changed.</summary>
     public event Action? Changed;
 
     private bool _loading;
 
-    /// <summary>Gets the remove button, for tests.</summary>
     internal Button RemoveButton => _remove;
 
-    /// <summary>Sets every field from the peer input.</summary>
-    /// <param name="peer">The peer values to show.</param>
     public void Initialize(EditorPeerInput peer)
     {
         ArgumentNullException.ThrowIfNull(peer);
@@ -98,8 +86,6 @@ public sealed class PeerEditorRow : UserControl
         }
     }
 
-    /// <summary>Reads every field back as a peer input.</summary>
-    /// <returns>The values as they are in the fields.</returns>
     public EditorPeerInput Read() => new(
         _label.Text ?? string.Empty,
         _publicKey.Text ?? string.Empty,
@@ -108,9 +94,6 @@ public sealed class PeerEditorRow : UserControl
         _endpoint.Text ?? string.Empty,
         _keepalive.Text ?? string.Empty);
 
-    /// <summary>Gets the field control for a validation key, or <see langword="null"/>.</summary>
-    /// <param name="fieldKey">One of the <see cref="EditorField"/> constants.</param>
-    /// <returns>The control, or <see langword="null"/> when the key is not a peer field.</returns>
     public TextBox? Field(string fieldKey) => fieldKey switch
     {
         EditorField.PeerPublicKey => _publicKey,

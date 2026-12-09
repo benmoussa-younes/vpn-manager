@@ -3,7 +3,6 @@ using VpnManager.Core.State;
 
 namespace VpnManager.Core.Tests.Fakes;
 
-/// <summary>An in-memory application-state store whose contents the test chooses.</summary>
 internal sealed class FakeApplicationStateStore : IApplicationStateStore
 {
     internal ApplicationState State { get; set; } = new();

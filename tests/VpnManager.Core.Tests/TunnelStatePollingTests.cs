@@ -7,10 +7,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The quiet poll that keeps the window in step with a tunnel toggled outside the
-/// application, through NetworkManager.
-/// </summary>
 public sealed class TunnelStatePollingTests
 {
     [Fact]
@@ -198,8 +194,6 @@ public sealed class TunnelStatePollingTests
         await presenter.PollStateAsync();
         connectivity.Connectivity = NetworkConnectivity.None;
 
-        // NotifyAsync swallows a failing notifier; without the guard the poll
-        // would surface the failure to its caller.
         Assert.False(await presenter.PollStateAsync());
     }
 
@@ -244,10 +238,8 @@ public sealed class TunnelStatePollingTests
     }
 }
 
-/// <summary>A notifier that fails like a desktop with no notification daemon.</summary>
 internal sealed class ThrowingNotifier : INotifier
 {
-    /// <inheritdoc />
     public Task NotifyAsync(string title, string body, CancellationToken cancellationToken = default) =>
         throw new IOException("no notification daemon");
 }

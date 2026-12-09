@@ -2,11 +2,6 @@ using System.Net.Sockets;
 
 namespace VpnManager.Core.Services;
 
-/// <summary>
-/// Keeps one instance of the application per user. The first instance binds a
-/// Unix domain socket; a later launch connects to it, asks it to show its window
-/// and exits, so there is never a second window.
-/// </summary>
 public sealed class SingleInstanceGuard : IDisposable
 {
     private const byte ActivationByte = 1;
@@ -16,22 +11,14 @@ public sealed class SingleInstanceGuard : IDisposable
     private CancellationTokenSource? _lifetime;
     private bool _disposed;
 
-    /// <summary>Initializes a guard bound to a socket path.</summary>
-    /// <param name="socketPath">The Unix domain socket the guard owns.</param>
     public SingleInstanceGuard(string socketPath)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(socketPath);
         _socketPath = socketPath;
     }
 
-    /// <summary>
-    /// Raised when another launch asked this instance to surface. It is raised on a
-    /// background thread; a UI host must marshal it to its own thread.
-    /// </summary>
     public event Action? ActivationRequested;
 
-    /// <summary>The socket path for the current user and session.</summary>
-    /// <returns>An absolute path under the user's runtime directory.</returns>
     public static string DefaultSocketPath()
     {
         var runtimeDirectory = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
@@ -39,12 +26,6 @@ public sealed class SingleInstanceGuard : IDisposable
         return Path.Combine(directory, $"vpn-manager-{Environment.UserName}.sock");
     }
 
-    /// <summary>
-    /// Takes the single-instance claim. Returns <see langword="true"/> when this is
-    /// the only instance; returns <see langword="false"/> after asking the running
-    /// instance to surface, in which case the caller must exit.
-    /// </summary>
-    /// <returns>Whether this process became the running instance.</returns>
     public bool TryAcquire()
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -54,7 +35,6 @@ public sealed class SingleInstanceGuard : IDisposable
             return false;
         }
 
-        // A socket file that nobody answers is a leftover from a crash.
         DeleteSocketFile();
 
         var listener = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
@@ -64,8 +44,6 @@ public sealed class SingleInstanceGuard : IDisposable
         }
         catch (SocketException)
         {
-            // Another instance bound the path between the check above and here; it owns
-            // the claim, so this process must exit instead of crashing.
             listener.Dispose();
             return false;
         }
@@ -79,7 +57,6 @@ public sealed class SingleInstanceGuard : IDisposable
         return true;
     }
 
-    /// <inheritdoc />
     public void Dispose()
     {
         if (_disposed)
@@ -95,7 +72,6 @@ public sealed class SingleInstanceGuard : IDisposable
         }
         catch (ObjectDisposedException)
         {
-            // The token source is already gone; nothing to cancel.
         }
 
         _lifetime?.Dispose();
@@ -147,7 +123,6 @@ public sealed class SingleInstanceGuard : IDisposable
             }
             catch (Exception exception) when (exception is OperationCanceledException or SocketException or ObjectDisposedException)
             {
-                // The asking process may close early; surfacing is still the intent.
             }
 
             ActivationRequested?.Invoke();
@@ -165,11 +140,9 @@ public sealed class SingleInstanceGuard : IDisposable
         }
         catch (IOException)
         {
-            // A concurrent process may hold it; the bind below decides.
         }
         catch (UnauthorizedAccessException)
         {
-            // Nothing can be done; the bind below decides.
         }
     }
 
@@ -181,7 +154,6 @@ public sealed class SingleInstanceGuard : IDisposable
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            // The socket stays usable; its directory is expected to be private.
         }
     }
 }

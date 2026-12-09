@@ -4,21 +4,8 @@ using VpnManager.Core.Model;
 
 namespace VpnManager.Core.Configuration;
 
-/// <summary>
-/// Writes a <see cref="TunnelConfiguration"/> back to wg-quick text. This is the
-/// only production type besides the validator that reads the raw private key.
-/// </summary>
-/// <remarks>
-/// The output is the canonical order the format documents, with one
-/// <c>Key = Value</c> line per value so a diff of two files is readable.
-/// </remarks>
 public static class WireGuardConfigWriter
 {
-    /// <summary>
-    /// Renders the configuration as wg-quick text, terminated by a newline.
-    /// </summary>
-    /// <param name="configuration">The configuration to render.</param>
-    /// <returns>The configuration text.</returns>
     public static string Write(TunnelConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);

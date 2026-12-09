@@ -7,10 +7,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The real process boundary. These tests start a coreutils binary, never a
-/// shell, and never ask for privileges.
-/// </summary>
 public sealed class SystemProcessRunnerTests
 {
     [Fact]
@@ -82,11 +78,6 @@ public sealed class SystemProcessRunnerTests
     }
 }
 
-/// <summary>
-/// The real file system refusing an operation. The modes are scripted with
-/// <c>chmod</c> on a disposable directory, so the root-only behaviour is
-/// reproduced without root.
-/// </summary>
 public sealed class SystemConfigFileSystemDenialTests
 {
     [Fact]
@@ -199,7 +190,6 @@ public sealed class SystemConfigFileSystemDenialTests
     }
 }
 
-/// <summary>The remaining service entry points, and the guards on the empty editor.</summary>
 public sealed class RemainingEntryPointTests
 {
     [Fact]
