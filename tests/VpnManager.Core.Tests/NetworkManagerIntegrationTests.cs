@@ -436,6 +436,44 @@ public sealed class NmcliNetworkManagerConnectionsTests
     }
 
     [Fact]
+    public async Task A_profile_dns_mode_lets_resolved_fall_back_to_plain_dns()
+    {
+        var runner = new FakeProcessRunner(_ => ProcessResult.Completed(0, string.Empty, string.Empty));
+        var connections = new NmcliNetworkManagerConnections(runner);
+
+        var result = await connections.ApplyDnsAsync(
+            "wg0",
+            ["10.0.0.1"],
+            [],
+            NetworkManagerDnsMode.Profile,
+            includeIpv6: false);
+
+        Assert.True(result.IsSuccess);
+        var modify = Assert.Single(runner.Requests, request => request.Arguments.Contains("modify"));
+        var command = string.Join(' ', modify.Arguments);
+        Assert.Contains("connection.dns-over-tls 2", command, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_system_dns_mode_restores_the_default_dot_setting()
+    {
+        var runner = new FakeProcessRunner(_ => ProcessResult.Completed(0, string.Empty, string.Empty));
+        var connections = new NmcliNetworkManagerConnections(runner);
+
+        var result = await connections.ApplyDnsAsync(
+            "wg0",
+            ["10.0.0.1"],
+            [],
+            NetworkManagerDnsMode.System,
+            includeIpv6: false);
+
+        Assert.True(result.IsSuccess);
+        var modify = Assert.Single(runner.Requests, request => request.Arguments.Contains("modify"));
+        var command = string.Join(' ', modify.Arguments);
+        Assert.Contains("connection.dns-over-tls 0", command, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_system_mode_clears_the_profile_resolver_and_restores_the_automatic_dns()
     {
         var runner = new FakeProcessRunner(_ => ProcessResult.Completed(0, string.Empty, string.Empty));

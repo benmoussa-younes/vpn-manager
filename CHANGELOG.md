@@ -31,6 +31,11 @@ and this project adheres to
 
 - The DNS is applied before the autoconnect, so a connection that starts on a
   policy change no longer carries the previous resolver.
+- The tunnel link asks `systemd-resolved` for opportunistic DNS-over-TLS. With
+  the host's global `DNSOverTLS=yes`, the plain resolver inside the tunnel was
+  queried on port 853 and every internet name timed out while the tunnel was up;
+  the LAN routing domains kept working, which made it look like a partial
+  failure.
 - The `ipv6.*` resolver fields are skipped when the interface disables IPv6;
   `nmcli` no longer validates fields NetworkManager ignores.
 - Importing opens the configuration in the editor instead of leaving the row
