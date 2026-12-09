@@ -297,7 +297,7 @@ public sealed class NmcliNetworkManagerConnections : INetworkManagerConnections
                 "ipv4.dns-search", string.Empty,
                 "ipv4.ignore-auto-dns", "no",
                 "ipv4.dns-priority", "0",
-                "connection.dns-over-tls", "0",
+                "connection.dns-over-tls", "-1",
             ]);
 
             if (includeIpv6)
@@ -319,7 +319,7 @@ public sealed class NmcliNetworkManagerConnections : INetworkManagerConnections
                 "ipv4.dns-search", string.Join(',', domains),
                 "ipv4.ignore-auto-dns", "yes",
                 "ipv4.dns-priority", "-50",
-                "connection.dns-over-tls", "2",
+                "connection.dns-over-tls", "1",
             ]);
 
             if (includeIpv6)

@@ -451,7 +451,7 @@ public sealed class NmcliNetworkManagerConnectionsTests
         Assert.True(result.IsSuccess);
         var modify = Assert.Single(runner.Requests, request => request.Arguments.Contains("modify"));
         var command = string.Join(' ', modify.Arguments);
-        Assert.Contains("connection.dns-over-tls 2", command, StringComparison.Ordinal);
+        Assert.Contains("connection.dns-over-tls 1", command, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -470,7 +470,7 @@ public sealed class NmcliNetworkManagerConnectionsTests
         Assert.True(result.IsSuccess);
         var modify = Assert.Single(runner.Requests, request => request.Arguments.Contains("modify"));
         var command = string.Join(' ', modify.Arguments);
-        Assert.Contains("connection.dns-over-tls 0", command, StringComparison.Ordinal);
+        Assert.Contains("connection.dns-over-tls -1", command, StringComparison.Ordinal);
     }
 
     [Fact]

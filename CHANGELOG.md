@@ -31,11 +31,12 @@ and this project adheres to
 
 - The DNS is applied before the autoconnect, so a connection that starts on a
   policy change no longer carries the previous resolver.
-- The tunnel link asks `systemd-resolved` for opportunistic DNS-over-TLS. With
+- DNS-over-TLS is opportunistic on the tunnel connection (`connection.dns-over-tls 1`,
+  fall back to plain DNS) and the default (`-1`) is restored in system mode. With
   the host's global `DNSOverTLS=yes`, the plain resolver inside the tunnel was
-  queried on port 853 and every internet name timed out while the tunnel was up;
-  the LAN routing domains kept working, which made it look like a partial
-  failure.
+  queried on port 853 with no fallback and every internet name timed out while
+  the tunnel was up; the LAN routing domains kept working, which made it look
+  like a partial failure. The resolver inside WireGuard needs no TLS of its own.
 - The `ipv6.*` resolver fields are skipped when the interface disables IPv6;
   `nmcli` no longer validates fields NetworkManager ignores.
 - Importing opens the configuration in the editor instead of leaving the row
