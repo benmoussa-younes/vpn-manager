@@ -3,20 +3,6 @@ VpnManager.Core.Configuration.Ipv6Profile
 VpnManager.Core.Configuration.RoutingModeConvergence
 VpnManager.Core.Configuration.WireGuardConfigParser
 VpnManager.Core.Configuration.WireGuardConfigWriter
-VpnManager.Core.Logging.IApplicationLogger
-VpnManager.Core.Logging.IApplicationLogger.Log(VpnManager.Core.Logging.LogLevel level, string! message) -> void
-VpnManager.Core.Logging.LogLevel
-VpnManager.Core.Logging.LogLevel.Debug = 0 -> VpnManager.Core.Logging.LogLevel
-VpnManager.Core.Logging.LogLevel.Error = 3 -> VpnManager.Core.Logging.LogLevel
-VpnManager.Core.Logging.LogLevel.Information = 1 -> VpnManager.Core.Logging.LogLevel
-VpnManager.Core.Logging.LogLevel.Warning = 2 -> VpnManager.Core.Logging.LogLevel
-VpnManager.Core.Logging.NullApplicationLogger
-VpnManager.Core.Logging.NullApplicationLogger.Log(VpnManager.Core.Logging.LogLevel level, string! message) -> void
-VpnManager.Core.Logging.NullApplicationLogger.NullApplicationLogger() -> void
-VpnManager.Core.Logging.RotatingFileLogger
-VpnManager.Core.Logging.RotatingFileLogger.Dispose() -> void
-VpnManager.Core.Logging.RotatingFileLogger.Log(VpnManager.Core.Logging.LogLevel level, string! message) -> void
-VpnManager.Core.Logging.RotatingFileLogger.RotatingFileLogger(string! directory, string! fileName, long maximumBytes = 1048576, int retainedFiles = 5, System.TimeProvider? timeProvider = null) -> void
 VpnManager.Core.Model.InterfaceSettings
 VpnManager.Core.Model.InterfaceSettings.<Clone>$() -> VpnManager.Core.Model.InterfaceSettings!
 VpnManager.Core.Model.InterfaceSettings.Addresses.get -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -877,7 +863,6 @@ static VpnManager.Core.Configuration.RoutingModeConvergence.FullAllowedIPs.get -
 static VpnManager.Core.Configuration.WireGuardConfigParser.Parse(string! name, string? text) -> Core.Results.Result<VpnManager.Core.Model.TunnelConfiguration!>
 static VpnManager.Core.Configuration.WireGuardConfigParser.ReadDeclaredName(string? text) -> string?
 static VpnManager.Core.Configuration.WireGuardConfigWriter.Write(VpnManager.Core.Model.TunnelConfiguration! configuration) -> string!
-static VpnManager.Core.Logging.NullApplicationLogger.Instance.get -> VpnManager.Core.Logging.NullApplicationLogger!
 static VpnManager.Core.Model.InterfaceSettings.operator !=(VpnManager.Core.Model.InterfaceSettings? left, VpnManager.Core.Model.InterfaceSettings? right) -> bool
 static VpnManager.Core.Model.InterfaceSettings.operator ==(VpnManager.Core.Model.InterfaceSettings? left, VpnManager.Core.Model.InterfaceSettings? right) -> bool
 static VpnManager.Core.Model.Ipv6Description.operator !=(VpnManager.Core.Model.Ipv6Description? left, VpnManager.Core.Model.Ipv6Description? right) -> bool
