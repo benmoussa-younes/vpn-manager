@@ -62,6 +62,9 @@ cannot change what this repository builds.
 
 - No comment: a code file carries only its two SPDX header lines; a `.scs` file
   keeps its shebang. A reason lives in the commit body, the test name or `docs/`.
+- An imported profile is immutable: its configuration, routing and DNS mode
+  follow the `.conf`; only a created profile is editable. Change an imported
+  profile by fixing the file and importing it again.
 - Three assemblies: `VpnManager.Core` is headless; `VpnManager.App` is the
   Avalonia shell and CLI; `VpnManager.Helper` is the fixed root helper.
 - MVP: a passive view publishes a `ShellSnapshot`; commands travel back as ids.

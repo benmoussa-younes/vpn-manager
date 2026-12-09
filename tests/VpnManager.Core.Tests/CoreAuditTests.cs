@@ -76,7 +76,10 @@ public sealed class CoreAuditTests
     {
         var store = new FakeWireGuardConfigStore();
         store.Files["wg0"] = TestData.SampleConfigText;
-        store.External["/tmp/operator-downloads/wg9.conf"] = TestData.SampleConfigText;
+        store.External["/tmp/operator-downloads/wg9.conf"] = TestData.SampleConfigText.Replace(
+            "10.10.0.11/32",
+            "10.10.0.19/32",
+            StringComparison.Ordinal);
         var service = new TunnelService(store, new FakeWireGuardRuntimeInspector());
         var view = new FakeTunnelView();
         var presenter = new TunnelListPresenter(view, service);

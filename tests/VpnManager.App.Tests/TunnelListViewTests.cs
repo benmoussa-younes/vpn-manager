@@ -202,6 +202,60 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
+    public async Task The_imported_editor_is_read_only()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+
+            view.ShowEditor(Snapshot() with { IsReadOnly = true });
+
+            Assert.False(view.OpenEditor!.IsEnabled);
+            Assert.False(view.SaveButton.IsVisible);
+            Assert.False(view.CancelButton.IsVisible);
+        });
+    }
+
+    [Fact]
+    public async Task The_created_editor_stays_editable()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+
+            view.ShowEditor(Snapshot());
+
+            Assert.True(view.OpenEditor!.IsEnabled);
+            Assert.True(view.SaveButton.IsVisible);
+            Assert.True(view.CancelButton.IsVisible);
+        });
+    }
+
+    [Fact]
+    public async Task The_imported_policy_locks_the_dns_mode()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+
+            view.ShowPolicy(new TunnelPolicySnapshot("wg0", true, NetworkManagerDnsMode.Profile, [])
+            {
+                IsDnsLocked = true,
+            });
+
+            Assert.False(view.PolicyView.ModeBox.IsEnabled);
+            Assert.False(view.PolicyView.SearchBox.IsEnabled);
+            Assert.True(view.PolicyView.ReconnectBox.IsEnabled);
+        });
+    }
+
+    [Fact]
     public async Task The_pane_actions_sit_in_one_row()
     {
         await HeadlessTestSession.RunAsync(() =>

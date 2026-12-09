@@ -145,9 +145,18 @@ public sealed class TunnelPolicyView : UserControl, IView
         _reconnect.Focus();
     }
 
+    private bool _dnsLocked;
+
+    internal void SetDnsLocked(bool locked)
+    {
+        _dnsLocked = locked;
+        _mode.IsEnabled = !locked;
+        UpdateSearchEnabled();
+    }
+
     private void UpdateSearchEnabled()
     {
-        _search.IsEnabled = _mode.SelectedIndex == (int)NetworkManagerDnsMode.Split;
+        _search.IsEnabled = !_dnsLocked && _mode.SelectedIndex == (int)NetworkManagerDnsMode.Split;
     }
 
     private void OnChanged()

@@ -38,6 +38,10 @@ and this project adheres to
 
 ### Changed
 
+- An imported profile is read-only: its configuration, routing and DNS mode
+  follow the `.conf`, and only connect, export, delete, the display name and
+  auto-reconnect stay editable. A profile created with `+` stays editable, and
+  an import whose tunnel address is already used by another profile is refused.
 - Core moves to `v0.4.2`: an expected failure is a dismissible banner at the top
   instead of a corner toast, a success toast lasts ten seconds and sits at the
   top centre, and the current DNS warning keeps the same banner.

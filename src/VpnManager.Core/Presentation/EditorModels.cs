@@ -23,7 +23,10 @@ public sealed record EditorSnapshot(
     TunnelRoutingMode RoutingMode,
     bool HasPrivateKey,
     string? PublicKey,
-    IReadOnlyList<EditorPeerInput> Peers);
+    IReadOnlyList<EditorPeerInput> Peers)
+{
+    public bool IsReadOnly { get; init; }
+}
 
 public sealed record EditorInput(
     string Name,

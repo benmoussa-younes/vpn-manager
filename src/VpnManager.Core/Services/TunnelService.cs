@@ -581,6 +581,11 @@ public sealed class TunnelService
             return Result<string>.Failure(WireGuardErrors.ConfigNotFound(value.Name));
         }
 
+        if (IsImported(value.Name))
+        {
+            return Result<string>.Failure(ImportedProfileImmutable(value.Name));
+        }
+
         var written = _store.Write(value.Name, WireGuardConfigWriter.Write(value));
         if (written.IsSuccess)
         {
@@ -718,13 +723,28 @@ public sealed class TunnelService
         return down;
     }
 
+    public bool IsImported(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        return IsImported(KnownTunnels().GetValueOrDefault(name));
+    }
+
+    private static bool IsImported(TunnelStateEntry? entry) =>
+        entry is not null && string.Equals(entry.Source, "imported", StringComparison.Ordinal);
+
+    private static CoreError ImportedProfileImmutable(string name) =>
+        WireGuardErrors.Configuration(
+            WireGuardErrorCodes.ProfileImportedImmutable,
+            $"'{name}' was imported, so its configuration is read-only; fix the file and import it again.");
+
     public TunnelPolicy GetPolicy(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
         var entry = KnownTunnels().GetValueOrDefault(name);
-        return entry is null
-            ? new TunnelPolicy(AutoReconnect: true, DeriveDnsMode(name), [])
+        return entry is null || IsImported(entry)
+            ? new TunnelPolicy(AutoReconnect: entry?.AutoReconnect ?? true, DeriveDnsMode(name), [])
             : new TunnelPolicy(entry.AutoReconnect, entry.DnsMode, entry.DnsSearchDomains);
     }
 
@@ -734,8 +754,8 @@ public sealed class TunnelService
         ArgumentNullException.ThrowIfNull(configuration);
 
         var entry = KnownTunnels().GetValueOrDefault(name);
-        return entry is null
-            ? new TunnelPolicy(AutoReconnect: true, PolicyDefaults.DnsMode(configuration), [])
+        return entry is null || IsImported(entry)
+            ? new TunnelPolicy(AutoReconnect: entry?.AutoReconnect ?? true, PolicyDefaults.DnsMode(configuration), [])
             : new TunnelPolicy(entry.AutoReconnect, entry.DnsMode, entry.DnsSearchDomains);
     }
 
@@ -812,6 +832,14 @@ public sealed class TunnelService
         if ((!hasFile.IsSuccess || !hasFile.Value) && connection is null)
         {
             return Result<TunnelPolicy>.Failure(WireGuardErrors.ConfigNotFound(name));
+        }
+
+        if (IsImported(name)
+            && (policy.DnsMode != DeriveDnsMode(name) || policy.SearchDomains.Count > 0))
+        {
+            return Result<TunnelPolicy>.Failure(WireGuardErrors.Configuration(
+                WireGuardErrorCodes.ProfileImportedImmutable,
+                $"'{name}' was imported, so its DNS mode follows the configuration; fix the file and import it again."));
         }
 
         if (_stateStore is null)
@@ -1098,6 +1126,14 @@ public sealed class TunnelService
                 $"A configuration for '{name}' already exists; choose another name or edit it instead."));
         }
 
+        var collision = FindAddressCollision(value);
+        if (collision is not null)
+        {
+            return Result<string>.Failure(WireGuardErrors.Configuration(
+                WireGuardErrorCodes.ConfigExists,
+                $"'{name}' uses {collision.Value.Address}, already used by '{collision.Value.Name}'; only one profile per tunnel address can be up."));
+        }
+
         var written = _store.Write(value.Name, WireGuardConfigWriter.Write(value));
         if (written.IsSuccess)
         {
@@ -1105,6 +1141,41 @@ public sealed class TunnelService
         }
 
         return written;
+    }
+
+    private (string Address, string Name)? FindAddressCollision(TunnelConfiguration candidate)
+    {
+        var configured = _store.ListTunnelNames();
+        if (!configured.TryGetValue(out var names))
+        {
+            return null;
+        }
+
+        var wanted = candidate.Interface.Addresses.ToHashSet(StringComparer.Ordinal);
+        foreach (var other in names)
+        {
+            if (string.Equals(other, candidate.Name, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var read = _store.Read(other);
+            if (!read.TryGetValue(out var text)
+                || !WireGuardConfigParser.Parse(other, text).TryGetValue(out var configuration))
+            {
+                continue;
+            }
+
+            foreach (var address in configuration.Interface.Addresses)
+            {
+                if (wanted.Contains(address))
+                {
+                    return (address, other);
+                }
+            }
+        }
+
+        return null;
     }
 
     public Result<string> RemoveSourceFile(string sourcePath)

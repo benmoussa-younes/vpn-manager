@@ -231,7 +231,10 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         var mode = RoutingModeConvergence.Detect(configuration);
         View.ShowDnsLeakWarning(DnsLeakDetector.Detect(mode, policy.DnsMode)?.Message);
         View.ShowRename(new TunnelRenameSnapshot(name, summary.DisplayName ?? name));
-        View.ShowPolicy(new TunnelPolicySnapshot(name, policy.AutoReconnect, policy.DnsMode, policy.SearchDomains));
+        View.ShowPolicy(new TunnelPolicySnapshot(name, policy.AutoReconnect, policy.DnsMode, policy.SearchDomains)
+        {
+            IsDnsLocked = _service.IsImported(name),
+        });
     }
 
     public void PollTransfer()
@@ -346,6 +349,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         var session = new EditorSession
         {
             IsNew = false,
+            IsReadOnly = _service.IsImported(name),
             Name = configuration.Name,
             PendingPrivateKey = configuration.Interface.PrivateKey,
             Addresses = string.Join('\n', configuration.Interface.Addresses),
@@ -949,7 +953,10 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         session.RoutingMode,
         !session.PendingPrivateKey.IsEmpty,
         session.PublicKey,
-        session.Peers.Select(peer => peer.Input).ToArray());
+        session.Peers.Select(peer => peer.Input).ToArray())
+    {
+        IsReadOnly = session.IsReadOnly,
+    };
 
     private void RunGuarded(Func<Task> operation) => PendingOperation = GuardAsync(operation);
 
@@ -1009,6 +1016,8 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
     private sealed class EditorSession
     {
         internal bool IsNew { get; init; }
+
+        internal bool IsReadOnly { get; init; }
 
         internal string Name { get; set; } = string.Empty;
 

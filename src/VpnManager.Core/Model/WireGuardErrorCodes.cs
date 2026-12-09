@@ -104,5 +104,7 @@ public static class WireGuardErrorCodes
 
     public const string ReadOnly = "read_only.refused";
 
+    public const string ProfileImportedImmutable = "profile.imported.immutable";
+
     public const string StateUnavailable = "state.unavailable";
 }

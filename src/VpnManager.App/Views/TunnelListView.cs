@@ -70,6 +70,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
     private bool _busy;
     private bool _dirty;
     private bool _editorIsNew;
+    private bool _editorReadOnly;
 
     public TunnelListView()
     {
@@ -290,6 +291,10 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
 
     internal string PaneTitle => _paneTitle;
 
+    internal Button SaveButton => _save;
+
+    internal Button CancelButton => _cancel;
+
     internal Button NewButton => _newButton;
 
     internal Button ImportButton => _importButton;
@@ -370,7 +375,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         _emptyState.Configure(EmptyHeading, EmptyDetail, readOnly ? string.Empty : EmptyAction);
 
         ShowBanner();
-        _editor.IsEnabled = !readOnly;
+        _editor.IsEnabled = !readOnly && !_editorReadOnly;
         _policyView.IsEnabled = !readOnly;
         _displayName.IsEnabled = !readOnly;
         _save.IsEnabled = !readOnly;
@@ -496,12 +501,16 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
 
         _editor.Load(editor);
         _editor.IsVisible = true;
+        _editorReadOnly = editor.IsReadOnly;
+        _editor.IsEnabled = !editor.IsReadOnly && !_readOnly;
         _pane.IsVisible = true;
         _emptyState.IsVisible = false;
         _displayCard.IsVisible = !editor.IsNew;
         _policyView.IsVisible = !editor.IsNew;
         _documentActions.IsVisible = true;
-        _editorActions.IsVisible = true;
+        _editorActions.IsVisible = !editor.IsReadOnly;
+        _save.IsVisible = !editor.IsReadOnly;
+        _cancel.IsVisible = !editor.IsReadOnly;
         _actionRow.IsVisible = true;
         _editor.PeersSection.IsVisible = true;
         MarkDirty(false);
@@ -552,6 +561,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         ArgumentNullException.ThrowIfNull(snapshot);
 
         _policyView.Load(snapshot);
+        _policyView.SetDnsLocked(snapshot.IsDnsLocked);
         _policyView.IsVisible = !_editorIsNew;
     }
 
