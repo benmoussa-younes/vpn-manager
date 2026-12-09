@@ -255,9 +255,6 @@ public sealed class ApplicationTests
             var loaded = store.Load();
             Assert.True(loaded.IsSuccess);
 
-            var exported = Path.Combine(directory, "export.json");
-            Assert.True(store.Export(exported).IsSuccess);
-            Assert.True(store.LoadFrom(exported).IsSuccess);
         }
         finally
         {

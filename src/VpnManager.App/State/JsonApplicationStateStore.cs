@@ -64,55 +64,6 @@ internal sealed class JsonApplicationStateStore : IApplicationStateStore
         }
     }
 
-    public Result<string> Export(string path)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-
-        var state = Load();
-        if (!state.TryGetValue(out var value))
-        {
-            return Result<string>.Failure(state.Error);
-        }
-
-        try
-        {
-            var store = new JsonSettingsStore<ApplicationState>(
-                Path.GetFullPath(path),
-                StateJsonContext.Default.ApplicationState,
-                _atomicFiles,
-                _fileSystem);
-            store.Save(value);
-            return Result<string>.Success(Path.GetFullPath(path));
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException)
-        {
-            return Result<string>.Failure(new CoreError("state.export_failed", exception.Message));
-        }
-    }
-
-    public Result<ApplicationState> LoadFrom(string path)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-
-        try
-        {
-            var store = new JsonSettingsStore<ApplicationState>(
-                Path.GetFullPath(path),
-                StateJsonContext.Default.ApplicationState,
-                _atomicFiles,
-                _fileSystem);
-            var state = store.Load();
-            return state is null
-                ? Result<ApplicationState>.Failure(new CoreError(
-                    "state.restore_failed",
-                    $"'{path}' is not a readable state document."))
-                : Result<ApplicationState>.Success(state);
-        }
-        catch (Exception exception) when (exception is ArgumentException or IOException or UnauthorizedAccessException)
-        {
-            return Result<ApplicationState>.Failure(new CoreError("state.restore_failed", exception.Message));
-        }
-    }
 }
 
 [JsonSourceGenerationOptions(

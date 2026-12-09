@@ -8,7 +8,4 @@ public interface IApplicationStateStore
 
     Result<string> Save(ApplicationState state);
 
-    Result<string> Export(string path);
-
-    Result<ApplicationState> LoadFrom(string path);
 }

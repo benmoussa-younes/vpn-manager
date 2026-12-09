@@ -162,15 +162,42 @@ public sealed class TunnelListViewTests
             graph.Arrange(new Rect(0, 0, 120, 40));
             using var bitmap = new RenderTargetBitmap(new PixelSize(120, 40));
 
+            Assert.Equal(1, graph.Maximum);
+
             bitmap.Render(graph);
-            graph.Sample(1000, 0);
+            graph.Sample(0, 0);
+            Assert.Equal(1, graph.Maximum);
             bitmap.Render(graph);
+
             graph.Sample(2000, 500);
+            Assert.Equal(2000, graph.Maximum);
             bitmap.Render(graph);
+
             graph.Sample(0, 4000);
+            Assert.Equal(4000, graph.Maximum);
             bitmap.Render(graph);
 
             Assert.Equal(3, graph.SampleCount);
+        });
+    }
+
+    [Fact]
+    public async Task The_bandwidth_card_says_not_connected_for_a_down_tunnel()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+            view.ShowTunnels([Row("wg0", "Down")], "wg0");
+
+            view.ShowTunnelTransfers(new Dictionary<string, TransferView>(StringComparer.Ordinal)
+            {
+                ["wg0"] = new("0 B/s", "0 B", "0 B/s", "0 B", 0, 0),
+            });
+
+            Assert.Equal(0, view.Bandwidth.SampleCount);
+            Assert.Equal("Not connected|", view.BandwidthSummary);
         });
     }
 

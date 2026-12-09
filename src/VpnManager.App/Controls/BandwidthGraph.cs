@@ -16,6 +16,8 @@ internal sealed class BandwidthGraph : Control
 
     internal int SampleCount => _download.Count;
 
+    internal double Maximum => Math.Max(1, Math.Max(_download.DefaultIfEmpty(0).Max(), _upload.DefaultIfEmpty(0).Max()));
+
     internal void Sample(long downloadBytesPerSecond, long uploadBytesPerSecond)
     {
         Append(_download, downloadBytesPerSecond);
@@ -37,7 +39,7 @@ internal sealed class BandwidthGraph : Control
             return;
         }
 
-        var maximum = Math.Max(1, Math.Max(_download.Max(), _upload.Max()));
+        var maximum = Maximum;
         Draw(context, _download, maximum, "PrimaryBrush");
         Draw(context, _upload, maximum, "SuccessBrush");
     }

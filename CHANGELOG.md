@@ -18,6 +18,8 @@ and this project adheres to
   the chrome subtitle carries the tunnel name and the pane keeps the state and
   the source line.
 - New and Refresh are icon buttons with a tooltip and an automation name.
+- The pane shows the selected tunnel's live bandwidth as a sparkline under the
+  peers, and says so when the tunnel is not connected instead of drawing zeros.
 - The DNS mode and the routing mode are derived from the profile, and a
   combination that can send queries outside the tunnel — a full route with the
   system resolver, a full route with split DNS, a mesh with the profile resolver
@@ -44,6 +46,15 @@ and this project adheres to
 - The code and the scripts carry no comment except the two SPDX header lines.
 - The public API baseline and its analyzer are gone; the product publishes no
   package and promises no binary compatibility.
+
+### Removed
+
+- The state backup and restore commands, their file pickers, the presenter
+  methods and their tests: the feature was incomplete and is gone rather than
+  half-offered, with the store helpers only it used.
+- The Export, Import, "Back up state" and "Restore state" entries of the
+  application menu. Export is a pane action and Import a glyph beside New and
+  Refresh; only Paste profile stays in the menu.
 
 ## [0.1.1] - 2026-12-09
 

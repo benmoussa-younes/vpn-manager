@@ -300,6 +300,8 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
 
     internal BandwidthGraph Bandwidth => _bandwidth;
 
+    internal string BandwidthSummary => string.Concat(_bandwidthDown.Text, "|", _bandwidthUp.Text);
+
     internal ScrollViewer DetailPane => _pane;
 
     internal string Status => _status;
@@ -458,7 +460,12 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
             _bandwidthName = _selectedName;
         }
 
-        if (_selectedName is not null && transfers.TryGetValue(_selectedName, out var selected))
+        var selectedItem = _selectedName is null
+            ? null
+            : _lastTunnels.FirstOrDefault(tunnel => string.Equals(tunnel.Name, _selectedName, StringComparison.Ordinal));
+        var isUp = string.Equals(selectedItem?.State, "Up", StringComparison.Ordinal);
+
+        if (isUp && _selectedName is not null && transfers.TryGetValue(_selectedName, out var selected))
         {
             _bandwidth.Sample(selected.DownloadBytesPerSecond, selected.UploadBytesPerSecond);
             _bandwidthDown.Text = string.Concat("\u2193 ", selected.DownloadRate);
@@ -467,7 +474,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         else
         {
             _bandwidth.Clear();
-            _bandwidthDown.Text = string.Empty;
+            _bandwidthDown.Text = selectedItem is null ? string.Empty : "Not connected";
             _bandwidthUp.Text = string.Empty;
         }
 

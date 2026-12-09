@@ -9,8 +9,6 @@ internal sealed class FakeApplicationStateStore : IApplicationStateStore
 
     internal int Saves { get; private set; }
 
-    internal int Exports { get; private set; }
-
     internal bool FailLoad { get; set; }
 
     public Result<ApplicationState> Load() => FailLoad
@@ -24,11 +22,4 @@ internal sealed class FakeApplicationStateStore : IApplicationStateStore
         return Result<string>.Success("/tmp/benmoussa/vpn-manager/state.json");
     }
 
-    public Result<string> Export(string path)
-    {
-        Exports++;
-        return Result<string>.Success(path);
-    }
-
-    public Result<ApplicationState> LoadFrom(string path) => Result<ApplicationState>.Success(State);
 }

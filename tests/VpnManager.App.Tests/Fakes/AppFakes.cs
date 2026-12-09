@@ -145,9 +145,6 @@ internal sealed class FakeStateStore : IApplicationStateStore
         return Result<string>.Success("/tmp/vpn-manager-tests/state.json");
     }
 
-    public Result<string> Export(string path) => Result<string>.Success(path);
-
-    public Result<ApplicationState> LoadFrom(string path) => Result<ApplicationState>.Success(State);
 }
 
 internal sealed class FakeNetworkManager : INetworkManagerConnections
