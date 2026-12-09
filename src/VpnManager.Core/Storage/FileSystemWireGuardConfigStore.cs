@@ -123,6 +123,17 @@ public sealed class FileSystemWireGuardConfigStore : IWireGuardConfigStore
         return _fileSystem.WriteAllText(path, configText);
     }
 
+    public Result<string> RemoveFile(string path)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+
+        return _fileSystem.FileExists(path)
+            ? _fileSystem.DeleteFile(path)
+            : Result<string>.Failure(WireGuardErrors.Configuration(
+                WireGuardErrorCodes.ConfigNotFound,
+                $"'{path}' is no longer there."));
+    }
+
     private string? TryGetPath(string tunnelName, out CoreError? failure)
     {
         if (TunnelNameRules.IsValid(tunnelName))

@@ -60,6 +60,20 @@ internal sealed class FakeTunnelView : ITunnelListView
         return Task.FromResult(CloseAnswer);
     }
 
+    internal ImportDefaults? ImportDefaults { get; private set; }
+
+    internal ImportChoice? ImportAnswer { get; set; }
+
+    internal bool CancelImport { get; set; }
+
+    public Task<ImportChoice?> ConfirmImportAsync(ImportDefaults defaults, CancellationToken cancellationToken = default)
+    {
+        ImportDefaults = defaults;
+        return Task.FromResult(CancelImport
+            ? null
+            : ImportAnswer ?? new ImportChoice(defaults.TunnelName, defaults.DisplayName, false));
+    }
+
 
     internal bool WindowShown { get; private set; }
 

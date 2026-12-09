@@ -10,6 +10,7 @@ using VpnManager.Core.NetworkManager;
 using VpnManager.Core.Notifications;
 using VpnManager.Core.Runtime;
 using VpnManager.Core.Services;
+using VpnManager.Core.Validation;
 using VpnManager.Core.State;
 using ProductOperationJournal = VpnManager.Core.State.IOperationJournal;
 
@@ -856,20 +857,46 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
 
-        var name = Path.GetFileNameWithoutExtension(sourcePath);
-        var imported = await Task.Run(() => _service.Import(name, sourcePath)).ConfigureAwait(true);
+        var stem = Path.GetFileNameWithoutExtension(sourcePath);
+        var defaults = new ImportDefaults(sourcePath, TunnelNameRules.FromFileStem(stem), stem);
+        var choice = await View.ConfirmImportAsync(defaults).ConfigureAwait(true);
+        if (choice is null)
+        {
+            return;
+        }
+
+        View.SetError(null);
+        var imported = await Task.Run(() => _service.Import(choice.TunnelName, sourcePath)).ConfigureAwait(true);
         if (!imported.TryGetValue(out _))
         {
             ShowExpectedError(imported.Error, "import");
             return;
         }
 
-        _selectedName = name;
-        View.SetError(null);
-        View.ShowToast($"Imported as '{name}'.");
-        Journal("tunnel.import", $"imported {name}");
+        if (!string.Equals(choice.DisplayName, choice.TunnelName, StringComparison.Ordinal))
+        {
+            var named = await _service.SetDisplayName(choice.TunnelName, choice.DisplayName).ConfigureAwait(true);
+            if (named.IsFailure)
+            {
+                ShowExpectedError(named.Error, "import");
+            }
+        }
+
+        var shown = choice.DisplayName.Length == 0 ? choice.TunnelName : choice.DisplayName;
+        _selectedName = choice.TunnelName;
+        View.ShowToast($"Imported as '{shown}'.");
+        Journal("tunnel.import", $"imported {choice.TunnelName}");
         await RefreshAsync().ConfigureAwait(true);
-        await SelectAsync(name).ConfigureAwait(true);
+        await SelectAsync(choice.TunnelName).ConfigureAwait(true);
+
+        if (choice.RemoveSource)
+        {
+            var removed = await Task.Run(() => _service.RemoveSourceFile(sourcePath)).ConfigureAwait(true);
+            if (removed.IsFailure)
+            {
+                ShowExpectedError(removed.Error, "import");
+            }
+        }
     }
 
     public async Task ExportAsync(string destinationPath)

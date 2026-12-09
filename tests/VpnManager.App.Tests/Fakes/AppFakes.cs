@@ -91,6 +91,12 @@ internal sealed class FakeConfigStore : IWireGuardConfigStore
         File.WriteAllText(path, configText);
         return Result<string>.Success(path);
     }
+
+    public Result<string> RemoveFile(string path)
+    {
+        File.Delete(path);
+        return Result<string>.Success(path);
+    }
 }
 
 internal sealed class FakeRuntimeInspector : IWireGuardRuntimeInspector

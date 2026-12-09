@@ -1064,6 +1064,28 @@ public sealed class TunnelService
         return written;
     }
 
+    public Result<string> RemoveSourceFile(string sourcePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
+
+        if (_readOnly)
+        {
+            return Result<string>.Failure(WireGuardErrors.ReadOnly(nameof(RemoveSourceFile)));
+        }
+
+        var exists = _store.FileExists(sourcePath);
+        if (!exists.TryGetValue(out var present))
+        {
+            return Result<string>.Failure(exists.Error);
+        }
+
+        return present
+            ? _store.RemoveFile(sourcePath)
+            : Result<string>.Failure(WireGuardErrors.Configuration(
+                WireGuardErrorCodes.ConfigNotFound,
+                "The imported file is no longer there."));
+    }
+
     public Result<string> Export(string name, string destinationPath)
     {
         var read = _store.Read(name);

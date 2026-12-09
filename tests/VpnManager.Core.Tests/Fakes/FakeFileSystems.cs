@@ -187,4 +187,19 @@ internal sealed class FakeWireGuardConfigStore : IWireGuardConfigStore
         Exports.Add((path, configText));
         return Result<string>.Success(path);
     }
+
+    internal List<string> RemovedFiles { get; } = [];
+
+    public Result<string> RemoveFile(string path)
+    {
+        if (!External.Remove(path))
+        {
+            return Result<string>.Failure(WireGuardErrors.Configuration(
+                WireGuardErrorCodes.ConfigNotFound,
+                $"'{path}' is no longer there."));
+        }
+
+        RemovedFiles.Add(path);
+        return Result<string>.Success(path);
+    }
 }

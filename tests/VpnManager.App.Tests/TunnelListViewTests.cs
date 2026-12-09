@@ -31,6 +31,27 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
+    public async Task Importing_asks_for_the_names_and_the_file_removal()
+    {
+        await HeadlessTestSession.RunAsync(async () =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+            host.DialogsService.Confirm = ConfirmResult.Cancel;
+
+            var choice = await view.ConfirmImportAsync(
+                new ImportDefaults("/tmp/test-secure-core-IS-FR-3.conf", "test-secure-cor", "test-secure-core-IS-FR-3"));
+
+            Assert.NotNull(choice);
+            Assert.Equal("test-secure-cor", choice!.TunnelName);
+            Assert.Equal("test-secure-core-IS-FR-3", choice.DisplayName);
+            Assert.False(choice.RemoveSource);
+            Assert.Single(host.DialogsService.Requests);
+        });
+    }
+
+    [Fact]
     public async Task Selecting_a_profile_raises_the_selection_and_fills_the_pane_header()
     {
         await HeadlessTestSession.RunAsync(() =>

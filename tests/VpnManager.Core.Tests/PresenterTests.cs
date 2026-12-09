@@ -252,6 +252,82 @@ public sealed class TunnelListPresenterTests
     }
 
     [Fact]
+    public async Task Importing_a_long_stem_suggests_a_short_name_and_the_full_display_name()
+    {
+        var context = CreateContext();
+        const string path = "/tmp/test-secure-core-IS-FR-3.conf";
+        context.Store.External[path] = TestData.SampleConfigText;
+
+        await context.Presenter.ImportAsync(path);
+
+        Assert.NotNull(context.View.ImportDefaults);
+        Assert.Equal(path, context.View.ImportDefaults.SourcePath);
+        Assert.Equal("test-secure-cor", context.View.ImportDefaults.TunnelName);
+        Assert.Equal("test-secure-core-IS-FR-3", context.View.ImportDefaults.DisplayName);
+    }
+
+    [Fact]
+    public async Task Importing_stores_the_chosen_tunnel_name_and_the_display_name()
+    {
+        var state = new FakeApplicationStateStore();
+        var context = CreateContext(state);
+        const string path = "/tmp/test-secure-core-IS-FR-3.conf";
+        context.Store.External[path] = TestData.SampleConfigText;
+        context.View.ImportAnswer = new ImportChoice("tsc-fr3", "test-secure-core-IS-FR-3", false);
+
+        await context.Presenter.ImportAsync(path);
+
+        Assert.True(context.Store.Files.ContainsKey("tsc-fr3"));
+        Assert.False(context.Store.Files.ContainsKey("test-secure-core-IS-FR-3"));
+        Assert.Equal("test-secure-core-IS-FR-3", state.State.DisplayNames["tsc-fr3"]);
+        Assert.Equal("tsc-fr3", context.View.SelectedName);
+        Assert.NotNull(context.View.Editor);
+        Assert.Equal("tsc-fr3", context.View.Editor!.Name);
+    }
+
+    [Fact]
+    public async Task Importing_removes_the_source_when_the_operator_asks()
+    {
+        var context = CreateContext();
+        const string path = "/tmp/test-secure-core-IS-FR-3.conf";
+        context.Store.External[path] = TestData.SampleConfigText;
+        context.View.ImportAnswer = new ImportChoice("tsc-fr3", "test-secure-core-IS-FR-3", true);
+
+        await context.Presenter.ImportAsync(path);
+
+        Assert.Equal([path], context.Store.RemovedFiles);
+        Assert.Null(context.View.Error);
+    }
+
+    [Fact]
+    public async Task Importing_keeps_the_source_when_the_operator_declines()
+    {
+        var context = CreateContext();
+        const string path = "/tmp/test-secure-core-IS-FR-3.conf";
+        context.Store.External[path] = TestData.SampleConfigText;
+
+        await context.Presenter.ImportAsync(path);
+
+        Assert.Empty(context.Store.RemovedFiles);
+        Assert.True(context.Store.Files.ContainsKey("test-secure-cor"));
+    }
+
+    [Fact]
+    public async Task Importing_a_cancelled_prompt_stores_nothing()
+    {
+        var context = CreateContext();
+        const string path = "/tmp/test-secure-core-IS-FR-3.conf";
+        context.Store.External[path] = TestData.SampleConfigText;
+        context.View.CancelImport = true;
+
+        await context.Presenter.ImportAsync(path);
+
+        Assert.Empty(context.Store.Files);
+        Assert.Empty(context.Store.RemovedFiles);
+        Assert.Null(context.View.Error);
+    }
+
+    [Fact]
     public async Task Importing_an_unusable_file_is_shown_as_an_error()
     {
         var context = CreateContext();
@@ -355,11 +431,13 @@ public sealed class TunnelListPresenterTests
         ],
     };
 
-    private static Context CreateContext()
+    private static Context CreateContext(FakeApplicationStateStore? state = null)
     {
         var store = new FakeWireGuardConfigStore();
         var inspector = new FakeWireGuardRuntimeInspector();
-        var service = new TunnelService(store, inspector);
+        var service = state is null
+            ? new TunnelService(store, inspector)
+            : new TunnelService(store, inspector, stateStore: state);
         var view = new FakeTunnelView();
         var presenter = new TunnelListPresenter(view, service);
         return new Context(presenter, view, store, inspector);

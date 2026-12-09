@@ -71,6 +71,8 @@ public interface ITunnelListView : IView
 
     Task<bool> ConfirmCloseAsync(IReadOnlyList<string> connectedNames, CancellationToken cancellationToken = default);
 
+    Task<ImportChoice?> ConfirmImportAsync(ImportDefaults defaults, CancellationToken cancellationToken = default);
+
     void ShowWindow();
 
     void RestoreSelection(string name);

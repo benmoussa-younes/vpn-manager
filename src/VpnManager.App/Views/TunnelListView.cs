@@ -642,6 +642,51 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
 
     public void ShowWindow() => _host?.ShowWindow();
 
+    public async Task<ImportChoice?> ConfirmImportAsync(ImportDefaults defaults, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(defaults);
+
+        var host = _host;
+        if (host is null)
+        {
+            return null;
+        }
+
+        var tunnelName = await host.Prompts.PromptAsync(
+            new PromptRequest(
+                "Import a tunnel",
+                "Interface name, 15 characters at most:",
+                defaults.TunnelName,
+                "Continue"),
+            cancellationToken).ConfigureAwait(true);
+        if (string.IsNullOrWhiteSpace(tunnelName))
+        {
+            return null;
+        }
+
+        var displayName = await host.Prompts.PromptAsync(
+            new PromptRequest(
+                "Import a tunnel",
+                "Display name, the NetworkManager connection id:",
+                defaults.DisplayName,
+                "Continue"),
+            cancellationToken).ConfigureAwait(true);
+        if (displayName is null)
+        {
+            return null;
+        }
+
+        var removal = await host.Dialogs.ConfirmAsync(
+            new ConfirmRequest(
+                "Remove the imported file?",
+                $"'{Path.GetFileName(defaults.SourcePath)}' is copied into the tunnel store when the import succeeds. Removing the source leaves one copy on disk, the stored one.",
+                "Remove the file",
+                CancelLabel: "Keep it"),
+            cancellationToken).ConfigureAwait(true);
+
+        return new ImportChoice(tunnelName.Trim(), displayName.Trim(), removal == ConfirmResult.Accept);
+    }
+
     private static Border Card(string heading, Control content)
     {
         var headingBlock = new TextBlock { Text = heading, Classes = { "heading" } };

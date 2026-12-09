@@ -60,6 +60,25 @@ public sealed class TunnelNameRulesTests
         Assert.True(TunnelNameRules.IsValid(new string('a', TunnelNameRules.MaximumLength)));
         Assert.False(TunnelNameRules.IsValid(new string('a', TunnelNameRules.MaximumLength + 1)));
     }
+
+    [Fact]
+    public void A_long_stem_is_cut_to_the_kernel_limit()
+    {
+        var suggested = TunnelNameRules.FromFileStem("test-secure-core-IS-FR-3");
+
+        Assert.Equal("test-secure-cor", suggested);
+        Assert.True(TunnelNameRules.IsValid(suggested));
+    }
+
+    [Theory]
+    [InlineData("My VPN", "My-VPN")]
+    [InlineData("-wg0", "wg0")]
+    [InlineData("wg0 ", "wg0")]
+    [InlineData("###", "vpn")]
+    public void The_suggestion_keeps_the_name_usable(string stem, string expected)
+    {
+        Assert.Equal(expected, TunnelNameRules.FromFileStem(stem));
+    }
 }
 
 public sealed class NetworkTextTests

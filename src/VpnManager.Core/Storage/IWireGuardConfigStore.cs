@@ -23,4 +23,6 @@ public interface IWireGuardConfigStore
     Result<bool> FileExists(string path);
 
     Result<string> WriteFile(string path, string configText);
+
+    Result<string> RemoveFile(string path);
 }
