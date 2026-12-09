@@ -217,6 +217,7 @@ public sealed class MasterDetailIntegrationTests
             await (presenter.PendingOperation ?? Task.CompletedTask);
 
             Assert.Equal(0, view.TunnelList.SelectedIndex);
+            Assert.Equal("edited", view.OpenEditor!.NameBox.Text);
         });
     }
 
