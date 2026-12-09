@@ -8,11 +8,7 @@ namespace VpnManager.App.State;
 
 internal sealed class JsonApplicationStateStore : IApplicationStateStore
 {
-    private const string StateName = "state.json";
-
     private readonly string _path;
-    private readonly IAtomicFileWriterFactory _atomicFiles;
-    private readonly IFileSystem _fileSystem;
     private readonly JsonSettingsStore<ApplicationState> _store;
 
     internal JsonApplicationStateStore(
@@ -25,8 +21,6 @@ internal sealed class JsonApplicationStateStore : IApplicationStateStore
         ArgumentNullException.ThrowIfNull(fileSystem);
 
         _path = path;
-        _atomicFiles = atomicFiles;
-        _fileSystem = fileSystem;
         _store = new JsonSettingsStore<ApplicationState>(
             path,
             StateJsonContext.Default.ApplicationState,
@@ -63,7 +57,6 @@ internal sealed class JsonApplicationStateStore : IApplicationStateStore
             return Result<string>.Failure(new CoreError("state.write_failed", exception.Message));
         }
     }
-
 }
 
 [JsonSourceGenerationOptions(
