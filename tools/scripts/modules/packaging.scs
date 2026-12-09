@@ -107,6 +107,17 @@ public function findings(base: path) -> list<string> {
     if not policy.contains("/usr/lib/vpn-manager/vpn-manager-helper") {
         problems.append("packaging/polkit: no fixed helper path")
     }
+    for expected in [
+        "<allow_any>no</allow_any>",
+        "<allow_inactive>no</allow_inactive>",
+        "<allow_active>auth_admin_keep</allow_active>",
+        "sysctl-src-valid-mark</annotate>",
+        "/usr/lib/vpn-manager/vpn-manager-helper</annotate>",
+    ] {
+        if not policy.contains(expected) {
+            problems.append("packaging/polkit: missing `{expected}`")
+        }
+    }
     if not service.contains("Name=com.bit-crafts.VpnManager") {
         problems.append("packaging/dbus: no com.bit-crafts.VpnManager service")
     }

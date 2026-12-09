@@ -50,6 +50,7 @@ cp "$repo/packaging/polkit/com.bit-crafts.vpn-manager.policy" "$pkg/usr/share/po
 cp "$repo/packaging/dbus/com.bit-crafts.VpnManager.service" "$pkg/usr/share/dbus-1/services/"
 
 cp "$repo/NOTICE" "$repo/THIRD-PARTY" "$pkg/usr/share/doc/vpn-manager/"
+cp "$repo/SECURITY.md" "$pkg/usr/share/doc/vpn-manager/"
 cp "$repo/LICENSES/GPL-3.0-or-later.txt" "$repo/LICENSES/LGPL-3.0-or-later.txt" "$repo/LICENSES/CC-BY-SA-4.0.txt" "$pkg/usr/share/doc/vpn-manager/"
 cp "$repo/packaging/debian/copyright" "$pkg/usr/share/doc/vpn-manager/copyright"
 gzip -9 -n -c "$repo/packaging/debian/vpn-manager.1" > "$pkg/usr/share/man/man1/vpn-manager.1.gz"
