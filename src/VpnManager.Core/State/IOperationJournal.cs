@@ -10,7 +10,8 @@ namespace VpnManager.Core.State;
 public interface IOperationJournal
 {
     /// <summary>Appends one line to the journal.</summary>
-    /// <param name="message">The message; it must never contain a secret.</param>
+    /// <param name="operation">The stable operation name, for example <c>tunnel.up</c>; it never carries a secret.</param>
+    /// <param name="message">The outcome detail; it must never contain a secret.</param>
     /// <returns>The journal path, or a failure.</returns>
-    Result<string> Record(string message);
+    Result<string> Record(string operation, string message);
 }

@@ -257,6 +257,17 @@ internal sealed class FakeLogger : IApplicationLogger
     }
 }
 
+internal sealed class FakeOperationJournal : VpnManager.Core.State.IOperationJournal
+{
+    internal List<(string Operation, string Message)> Entries { get; } = [];
+
+    public Result<string> Record(string operation, string message)
+    {
+        Entries.Add((operation, message));
+        return Result<string>.Success(string.Empty);
+    }
+}
+
 internal sealed class FakeNotifications : INotificationService
 {
     internal List<(string Message, MessageSeverity Severity)> Toasts { get; } = [];

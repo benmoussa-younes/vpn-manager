@@ -233,7 +233,8 @@ internal static class Program
             service = new VpnManagerDbusService(
                 root.Service,
                 root.Store.ConfigDirectory,
-                root.Logger);
+                root.Logger,
+                root.Journal);
             if (!await service.TryStartAsync(stopping.Token).ConfigureAwait(false))
             {
                 Console.Error.WriteLine($"vpn-manager: {VpnManagerDbusService.ServiceName} is already owned by another process.");
@@ -298,7 +299,8 @@ internal static class Program
                 root.Store.ConfigDirectory,
                 new PkexecRootActionService(root.ProcessRunner),
                 readOnly: LaunchOptions.IsReadOnly(arguments),
-                logger: root.Logger);
+                logger: root.Logger,
+                journal: root.Journal);
             return runner.RunAsync(options, Console.Out, Console.Error).GetAwaiter().GetResult();
         }
         catch (Exception exception)

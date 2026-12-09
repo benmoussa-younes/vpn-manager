@@ -119,23 +119,26 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
     /// so this is how a host — or a test — awaits the work they began.</summary>
     public Task? PendingOperation { get; private set; }
 
-    private void Journal(string message) => _ = _journal?.Record(message);
+    private void Journal(string operation, string message) => _ = _journal?.Record(operation, message);
 
     private void ShowExpectedError(CoreError error, string operation)
     {
         _logger?.Log(LogLevel.Warning, $"tunnel.{operation} failed: {error.Code}");
+        Journal($"tunnel.{operation}", $"failed: {error.Code}");
         View.SetError(error.Message);
     }
 
     private void ShowExpectedError(string message, string operation)
     {
         _logger?.Log(LogLevel.Warning, $"tunnel.{operation} refused");
+        Journal($"tunnel.{operation}", "refused");
         View.SetError(message);
     }
 
     private void ShowEditorError(string fieldKey, CoreError error, string operation)
     {
         _logger?.Log(LogLevel.Warning, $"tunnel.{operation} failed: {error.Code}");
+        Journal($"tunnel.{operation}", $"failed: {error.Code}");
         View.SetEditorError(fieldKey, error.Message);
     }
 
@@ -290,7 +293,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
             _ = await _service.StartAsync(row.Name, cancellationToken).ConfigureAwait(true);
         }
 
-        Journal("reconnected after a network change");
+        Journal("link.reconnect", "reconnected after a network change");
         await RefreshAsync().ConfigureAwait(true);
         return true;
     }
@@ -595,7 +598,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         View.HideEditor();
         View.SetError(null);
         View.ShowToast("Profile saved.");
-        Journal($"saved {configuration.Name}");
+        Journal("tunnel.save", $"saved {configuration.Name}");
         await RefreshAsync().ConfigureAwait(true);
         await SelectAsync(configuration.Name).ConfigureAwait(true);
     }
@@ -635,7 +638,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         View.ShowToast(string.Equals(shown, input.Name, StringComparison.Ordinal)
             ? $"Display name cleared for '{input.Name}'."
             : $"Tunnel '{input.Name}' is shown as '{shown}'.");
-        Journal($"renamed {input.Name}");
+        Journal("tunnel.rename", $"renamed {input.Name}");
         await RefreshAsync().ConfigureAwait(true);
     }
 
@@ -660,7 +663,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         }
 
         View.SetError(null);
-        Journal($"policy {input.Name} dns={input.DnsMode} reconnect={input.AutoReconnect}");
+        Journal("tunnel.policy", $"policy {input.Name} dns={input.DnsMode} reconnect={input.AutoReconnect}");
     }
 
     /// <summary>Adds an empty peer row to the open editor.</summary>
@@ -747,7 +750,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
 
         View.SetError(null);
         View.ShowToast("Profile deleted.");
-        Journal($"deleted {name}");
+        Journal("tunnel.delete", $"deleted {name}");
         await RefreshAsync().ConfigureAwait(true);
     }
 
@@ -771,7 +774,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
 
         View.SetError(null);
         View.ShowToast(string.Concat("Tunnel '", value, "' is connected.", dnsNote, warning));
-        Journal($"connected {value}");
+        Journal("tunnel.up", $"connected {value}");
         await RefreshAsync().ConfigureAwait(true);
     }
 
@@ -808,7 +811,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
 
         View.SetError(null);
         View.ShowToast($"Tunnel '{value}' is disconnected.");
-        Journal($"disconnected {value}");
+        Journal("tunnel.down", $"disconnected {value}");
         await RefreshAsync().ConfigureAwait(true);
     }
 
@@ -839,7 +842,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         }
 
         _lastConnectivity = current;
-        Journal($"network connectivity {previous} -> {current}");
+        Journal("link.connectivity", $"network connectivity {previous} -> {current}");
 
         var tunnelUp = _lastSummaries?.Any(row => row.Source == TunnelSource.Configuration && row.State == TunnelState.Up) ?? false;
         if (!tunnelUp)
@@ -874,12 +877,12 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
 
             if (before.State == TunnelState.Up && row.State == TunnelState.Down)
             {
-                Journal($"noticed {row.Name} went down");
+                Journal("tunnel.state", $"noticed {row.Name} went down");
                 _ = NotifyAsync("VPN connection lost", $"'{row.Name}' went down.");
             }
             else if (before.State == TunnelState.Down && row.State == TunnelState.Up)
             {
-                Journal($"noticed {row.Name} is back up");
+                Journal("tunnel.state", $"noticed {row.Name} is back up");
                 _ = NotifyAsync("VPN reconnected", $"'{row.Name}' is back up.");
             }
         }
@@ -959,7 +962,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
 
         _logger?.Log(LogLevel.Warning, $"tunnel.close failed: {error.Code}");
         View.ShowError(error);
-        Journal($"close failed: {error.Code}");
+        Journal("tunnel.close", $"close failed: {error.Code}");
     }
 
     /// <summary>Imports a configuration file as a tunnel named after the file stem.</summary>
@@ -980,7 +983,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         _selectedName = name;
         View.SetError(null);
         View.ShowToast($"Imported as '{name}'.");
-        Journal($"imported {name}");
+        Journal("tunnel.import", $"imported {name}");
         await RefreshAsync().ConfigureAwait(true);
     }
 
@@ -1006,7 +1009,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
 
         View.SetError(null);
         View.ShowToast($"Exported '{_selectedName}'.");
-        Journal($"exported {_selectedName}");
+        Journal("tunnel.export", $"exported {_selectedName}");
     }
 
     private static List<SecretKey?> MergePeers(EditorSession session, IReadOnlyList<EditorPeerInput> inputs)

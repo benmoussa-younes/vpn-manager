@@ -39,6 +39,30 @@ public sealed class LoggingPolicyTests
     }
 
     [Fact]
+    public async Task An_expected_list_failure_is_journaled()
+    {
+        var view = new FakeTunnelView();
+        var store = new FakeWireGuardConfigStore
+        {
+            ListError = new CoreError("config.list", "the profile list could not be read"),
+        };
+        store.Files["wg0"] = TestData.SampleConfigText;
+        var runtime = new FakeWireGuardRuntimeInspector
+        {
+            NamesError = new CoreError("wg.list", "the interfaces could not be read"),
+        };
+        var service = new TunnelService(store, runtime, TunnelScope.User);
+        var journal = new FakeOperationJournal();
+        var presenter = new TunnelListPresenter(view, service, journal: journal);
+
+        await presenter.RefreshAsync();
+
+        Assert.Contains(
+            journal.Entries,
+            entry => entry.Operation == "tunnel.refresh" && entry.Message == "failed: config.list");
+    }
+
+    [Fact]
     public async Task An_unexpected_refresh_failure_is_logged_as_an_error()
     {
         var view = new FakeTunnelView();

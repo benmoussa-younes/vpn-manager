@@ -180,13 +180,37 @@ public sealed class CliRunnerTests
         Assert.DoesNotContain("simulated profile listing failure", output.ToString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task An_expected_cli_failure_is_journaled_with_the_typed_operation()
+    {
+        var journal = new FakeOperationJournal();
+        var store = new FakeConfigStore
+        {
+            ListError = new CoreError("config.list", "the profile list could not be read"),
+        };
+        var runtime = new FakeRuntimeInspector
+        {
+            NamesError = new CoreError("wg.list", "the WireGuard interfaces could not be read"),
+        };
+        var (runner, _, _, _) = CreateRunner(withConnection: false, store: store, runtime: runtime, journal: journal);
+        using var output = new StringWriter();
+
+        var code = await runner.RunAsync(new CliOptions(CliCommand.Status, Json: false), output, TextWriter.Null);
+
+        Assert.Equal(1, code);
+        Assert.Contains(
+            journal.Entries,
+            entry => entry.Operation == "cli.status" && entry.Message == "exit 1");
+    }
+
     private static (CliRunner Runner, FakeRootActions RootActions, FakeNetworkManager NetworkManager, FakeStateStore State) CreateRunner(
         bool withConnection,
         bool rootAvailable = false,
         bool readOnly = false,
         FakeConfigStore? store = null,
         FakeRuntimeInspector? runtime = null,
-        FakeLogger? logger = null)
+        FakeLogger? logger = null,
+        FakeOperationJournal? journal = null)
     {
         store ??= new FakeConfigStore();
         store.Files["wg0"] = AppTestData.SampleConfig;
@@ -206,6 +230,6 @@ public sealed class CliRunnerTests
             "alice",
             importDirectory: Path.Combine(Path.GetTempPath(), "vpn-manager-cli-tests"));
         var rootActions = new FakeRootActions { Available = rootAvailable };
-        return (new CliRunner(service, store.ConfigDirectory, rootActions, readOnly, logger), rootActions, networkManager, state);
+        return (new CliRunner(service, store.ConfigDirectory, rootActions, readOnly, logger, journal), rootActions, networkManager, state);
     }
 }

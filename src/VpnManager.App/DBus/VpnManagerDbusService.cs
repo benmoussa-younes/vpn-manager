@@ -6,6 +6,7 @@ using VpnManager.App.Cli;
 using VpnManager.Core.NetworkManager;
 using VpnManager.Core.Services;
 using VpnManager.Core.State;
+using ProductOperationJournal = VpnManager.Core.State.IOperationJournal;
 
 namespace VpnManager.App.DBus;
 
@@ -38,20 +39,23 @@ internal sealed class VpnManagerDbusService : IPathMethodHandler, IAsyncDisposab
     private readonly TunnelService _service;
     private readonly CliRunner _cli;
     private readonly IApplicationLogger? _logger;
+    private readonly ProductOperationJournal? _journal;
     private DBusConnection? _connection;
     private Task<Exception?>? _disconnected;
 
     internal VpnManagerDbusService(
         TunnelService service,
         string configDirectory,
-        IApplicationLogger? logger = null)
+        IApplicationLogger? logger = null,
+        ProductOperationJournal? journal = null)
     {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentException.ThrowIfNullOrWhiteSpace(configDirectory);
 
         _service = service;
         _logger = logger;
-        _cli = new CliRunner(service, configDirectory, logger: logger);
+        _journal = journal;
+        _cli = new CliRunner(service, configDirectory, logger: logger, journal: journal);
     }
 
     /// <inheritdoc />
@@ -110,9 +114,11 @@ internal sealed class VpnManagerDbusService : IPathMethodHandler, IAsyncDisposab
             // A body that does not match the signature, or any unexpected
             // failure, must answer with an error instead of tearing the session
             // service down: one bad call would otherwise stop every client.
+            var member = context.Request.MemberAsString?.ToLowerInvariant() ?? "unknown";
             _logger?.Log(
                 LogLevel.Error,
-                $"dbus.{context.Request.MemberAsString ?? "unknown"}: {exception.GetType().Name}: {exception.Message}");
+                $"dbus.{member}: {exception.GetType().Name}: {exception.Message}");
+            _journal?.Record($"dbus.{member}", $"failed: {exception.GetType().Name}");
             TryReplyError(context);
         }
     }
@@ -201,11 +207,13 @@ internal sealed class VpnManagerDbusService : IPathMethodHandler, IAsyncDisposab
     {
         if (result.TryGetValue(out var value))
         {
+            _journal?.Record($"dbus.{operation}", "ok");
             Reply(context, value);
             return;
         }
 
         _logger?.Log(LogLevel.Warning, $"dbus.{operation} failed: {result.Error.Code}");
+        _journal?.Record($"dbus.{operation}", $"failed: {result.Error.Code}");
         context.ReplyError(ErrorName, result.Error.Message);
     }
 

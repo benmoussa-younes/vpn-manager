@@ -113,7 +113,8 @@ public sealed class DbusIntegrationTests
             new FakeNetworkManager(),
             "alice");
         var logger = new FakeLogger();
-        await using var dbus = new VpnManagerDbusService(service, "/tmp/vpn-manager-dbus-tests", logger);
+        var journal = new FakeOperationJournal();
+        await using var dbus = new VpnManagerDbusService(service, "/tmp/vpn-manager-dbus-tests", logger, journal);
         using var lifetime = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         Assert.True(await dbus.TryStartAsync(lifetime.Token));
 
@@ -124,6 +125,9 @@ public sealed class DbusIntegrationTests
         Assert.NotEqual(0, malformed.ExitCode);
         Assert.Contains(VpnManagerDbusService.ErrorName, malformed.Error, StringComparison.Ordinal);
         Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Error);
+        Assert.Contains(
+            journal.Entries,
+            entry => entry.Operation == "dbus.connect" && entry.Message.StartsWith("failed:", StringComparison.Ordinal));
 
         var version = await CallAsync("Version");
         Assert.Contains(Program.Version, version, StringComparison.Ordinal);
@@ -138,6 +142,7 @@ public sealed class DbusIntegrationTests
 
         var store = new FakeConfigStore { ThrowOnList = true };
         var logger = new FakeLogger();
+        var journal = new FakeOperationJournal();
         var service = new TunnelService(
             store,
             new FakeRuntimeInspector(),
@@ -146,7 +151,7 @@ public sealed class DbusIntegrationTests
             new FakeNetworkManager(),
             "alice",
             importDirectory: Path.Combine(Path.GetTempPath(), "vpn-manager-dbus-tests"));
-        await using var dbus = new VpnManagerDbusService(service, store.ConfigDirectory, logger);
+        await using var dbus = new VpnManagerDbusService(service, store.ConfigDirectory, logger, journal);
         using var lifetime = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         Assert.True(await dbus.TryStartAsync(lifetime.Token));
 
@@ -156,6 +161,7 @@ public sealed class DbusIntegrationTests
         Assert.Contains("The status could not be read.", error, StringComparison.Ordinal);
         Assert.DoesNotContain("simulated profile listing failure", error, StringComparison.Ordinal);
         Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Error);
+        Assert.Contains(journal.Entries, entry => entry.Operation == "dbus.status");
     }
 
     [Fact]

@@ -592,7 +592,7 @@ VpnManager.Core.State.IApplicationStateStore.Load() -> Core.Results.Result<VpnMa
 VpnManager.Core.State.IApplicationStateStore.LoadFrom(string! path) -> Core.Results.Result<VpnManager.Core.State.ApplicationState!>
 VpnManager.Core.State.IApplicationStateStore.Save(VpnManager.Core.State.ApplicationState! state) -> Core.Results.Result<string!>
 VpnManager.Core.State.IOperationJournal
-VpnManager.Core.State.IOperationJournal.Record(string! message) -> Core.Results.Result<string!>
+VpnManager.Core.State.IOperationJournal.Record(string! operation, string! message) -> Core.Results.Result<string!>
 VpnManager.Core.State.ThemePreference
 VpnManager.Core.State.ThemePreference.Dark = 2 -> VpnManager.Core.State.ThemePreference
 VpnManager.Core.State.ThemePreference.Light = 1 -> VpnManager.Core.State.ThemePreference

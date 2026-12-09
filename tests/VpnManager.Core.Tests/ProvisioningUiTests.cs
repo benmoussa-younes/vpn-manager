@@ -61,7 +61,10 @@ public sealed class ProvisioningUiTests
 
         await context.Presenter.DeleteAsync("wg0");
 
-        Assert.Contains("deleted wg0", context.Journal.Entries);
+        Assert.Contains(
+            context.Journal.Entries,
+            entry => entry.Operation == "tunnel.delete"
+                && entry.Message.Contains("deleted wg0", StringComparison.Ordinal));
     }
 
     private static EditorInput Input(TunnelRoutingMode mode, string peerAllowedIps, string table = "") => new(
