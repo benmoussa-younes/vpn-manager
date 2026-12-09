@@ -5,11 +5,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// Importing a profile by pasting its text: the declared name is read and the
-/// editor opens pre-filled, with the private key held by the presenter and never
-/// rendered.
-/// </summary>
 public sealed class ProfileImportTests
 {
     [Fact]

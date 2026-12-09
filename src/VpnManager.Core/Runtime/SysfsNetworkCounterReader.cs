@@ -6,20 +6,12 @@ using VpnManager.Core.Validation;
 
 namespace VpnManager.Core.Runtime;
 
-/// <summary>
-/// The kernel counters over <c>sysfs</c>. The two files are world-readable, so a
-/// sample needs no privilege and costs a file read rather than a process; that is
-/// what makes the transfer panel refresh every second without prompting.
-/// </summary>
 public sealed class SysfsNetworkCounterReader : INetworkCounterReader
 {
     private const string DefaultBaseDirectory = "/sys/class/net";
 
     private readonly IConfigFileSystem _fileSystem;
 
-    /// <summary>Initializes the reader.</summary>
-    /// <param name="fileSystem">The file-system seam.</param>
-    /// <param name="baseDirectory">The counter directory; defaults to <c>sysfs</c>.</param>
     public SysfsNetworkCounterReader(IConfigFileSystem fileSystem, string baseDirectory = DefaultBaseDirectory)
     {
         ArgumentNullException.ThrowIfNull(fileSystem);
@@ -29,10 +21,8 @@ public sealed class SysfsNetworkCounterReader : INetworkCounterReader
         BaseDirectory = baseDirectory;
     }
 
-    /// <summary>Gets the directory the counters are read from.</summary>
     public string BaseDirectory { get; }
 
-    /// <inheritdoc />
     public Result<NetworkCounters> Read(string interfaceName)
     {
         if (!TunnelNameRules.IsValid(interfaceName))

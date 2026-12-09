@@ -5,13 +5,6 @@ using VpnManager.Core.Notifications;
 
 namespace VpnManager.App.Notifications;
 
-/// <summary>
-/// A desktop notification over the session bus (<c>org.freedesktop.Notifications</c>).
-/// A notification is best effort: a missing daemon, a bus that went away or a
-/// refused call is swallowed, because the tunnel operation already succeeded and
-/// the window shows the outcome. There is no <c>notify-send</c> dependency: the
-/// daemon is the interface GNOME exposes.
-/// </summary>
 internal sealed class DesktopNotifier : INotifier
 {
     private const string Service = "org.freedesktop.Notifications";
@@ -23,9 +16,6 @@ internal sealed class DesktopNotifier : INotifier
     private readonly IApplicationLogger? _logger;
     private DBusConnection? _connection;
 
-    /// <summary>Initializes the notifier.</summary>
-    /// <param name="service">The notification service name; a test owns its own on the bus.</param>
-    /// <param name="logger">The diagnostic log, or <see langword="null"/> in a test.</param>
     internal DesktopNotifier(string service = Service, IApplicationLogger? logger = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(service);
@@ -33,7 +23,6 @@ internal sealed class DesktopNotifier : INotifier
         _logger = logger;
     }
 
-    /// <inheritdoc />
     public async Task NotifyAsync(string title, string body, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(title);
@@ -62,7 +51,6 @@ internal sealed class DesktopNotifier : INotifier
         }
         catch (Exception exception) when (exception is DBusExceptionBase or IOException or SocketException or InvalidOperationException)
         {
-            // The next notification reconnects; the tunnel state is unchanged.
             ResetConnection();
             _logger?.Log(LogLevel.Warning, string.Concat("desktop notification failed: ", exception.GetType().Name));
         }

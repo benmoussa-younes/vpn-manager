@@ -169,6 +169,10 @@ public sealed class CliRunnerTests
         Assert.Contains(
             logger.Entries,
             entry => entry.Level == LogLevel.Warning && entry.Message.Contains("config.list", StringComparison.Ordinal));
+        Assert.Contains(
+            logger.Entries,
+            entry => entry.Level == LogLevel.Warning
+                && entry.Message.Contains("the profile list could not be read", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -221,6 +225,7 @@ public sealed class CliRunnerTests
         store ??= new FakeConfigStore();
         store.Files["wg0"] = AppTestData.SampleConfig;
         var state = new FakeStateStore();
+        state.SeedCreated("wg0");
         var networkManager = new FakeNetworkManager();
         if (withConnection)
         {

@@ -58,11 +58,11 @@ public sealed class ShellWindowTests
     }
 
     [Fact]
-    public void The_application_menu_keeps_only_the_file_actions()
+    public void The_application_menu_keeps_only_the_paste_action()
     {
         var ids = ShellWindow.ApplicationMenu(readOnly: false).Commands.Select(command => command.Id).ToArray();
 
-        Assert.Equal(["paste", "import", "export", "backup", "restore"], ids);
+        Assert.Equal(["paste"], ids);
     }
 
     [Fact]

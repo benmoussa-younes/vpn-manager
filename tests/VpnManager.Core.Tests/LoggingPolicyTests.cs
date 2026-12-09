@@ -1,4 +1,4 @@
-// SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@pm.me>
+// SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 using Core.Diagnostics;
@@ -10,7 +10,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>The presenter decides the log level; the view only displays the result.</summary>
 public sealed class LoggingPolicyTests
 {
     [Fact]
@@ -36,6 +35,10 @@ public sealed class LoggingPolicyTests
             logger.Entries,
             entry => entry.Level == LogLevel.Warning
                 && entry.Message.Contains("tunnel.refresh failed: config.list", StringComparison.Ordinal));
+        Assert.Contains(
+            logger.Entries,
+            entry => entry.Level == LogLevel.Warning
+                && entry.Message.Contains("the profile list could not be read", StringComparison.Ordinal));
     }
 
     [Fact]

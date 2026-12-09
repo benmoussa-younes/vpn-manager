@@ -3,11 +3,6 @@ using VpnManager.Core.Validation;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// A few shipped members the main suites leave: the name rule, the directory
-/// creation, the state value and the editor snapshot. Each is asserted rather than
-/// excluded from the coverage gate.
-/// </summary>
 public sealed class CoverageMembersTests
 {
     [Theory]

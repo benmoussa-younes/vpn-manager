@@ -15,11 +15,6 @@ using VpnManager.Core.Presentation;
 
 namespace VpnManager.App;
 
-/// <summary>
-/// The product shell over the shared <see cref="CoreWindow"/>: it owns the
-/// presenter, the profile list, the primary menu and the polling loops. The
-/// shared shell owns the chrome, dialogs and notifications.
-/// </summary>
 internal sealed class ShellWindow : IAsyncDisposable
 {
     private static readonly TimeSpan TransferPollInterval = TimeSpan.FromSeconds(1);
@@ -60,22 +55,19 @@ internal sealed class ShellWindow : IAsyncDisposable
             fileSystem));
 
         Window = host.CreateWindow();
+        Window.Notifications.Options = ProductNotificationOptions;
         Window.Title = TunnelListView.ProductTitle;
         Window.Icon = LoadIcon("avares://vpn-manager/Assets/app-icon.png");
         Window.Width = 1200;
         Window.Height = 800;
         Window.MinWidth = 720;
         Window.MinHeight = 520;
-        // There is no tray: closing really quits, and asks before disconnecting a
-        // tunnel that is still up.
         Window.CloseBehavior = CloseBehavior.Quit;
 
         var placementPath = host.Paths.StateFile("window.json");
         _placement = new WindowPlacementService(Window, placementPath, atomicFiles, fileSystem);
         if (!File.Exists(placementPath))
         {
-            // First launch: let the shared placement code clamp the default size
-            // to the work area instead of overflowing a small screen.
             Window.Opened += (_, _) =>
                 Window.ApplyPlacement(new WindowPlacement(0, 0, 1200, 800, false));
         }
@@ -95,8 +87,6 @@ internal sealed class ShellWindow : IAsyncDisposable
             logger: _root.Logger,
             stateStore: root.StateStore);
 
-        // Closing or quitting disconnects the VPN; a session that is ending never
-        // shows that dialog.
         Window.ConfirmQuit = ConfirmCloseAsync;
         Window.ConfirmClose = ConfirmCloseAsync;
 
@@ -119,7 +109,6 @@ internal sealed class ShellWindow : IAsyncDisposable
                 }
                 catch (Exception)
                 {
-                    // The window is already closing; nothing left to do.
                 }
             });
         };
@@ -128,14 +117,19 @@ internal sealed class ShellWindow : IAsyncDisposable
         _ = StartSessionWatcherAsync();
     }
 
-    /// <summary>Gets the shell window the application lifetime hosts.</summary>
     internal CoreWindow Window { get; }
 
-    /// <summary>Gets or sets the delay the polling loops await; a test completes it at once.</summary>
+    internal static NotificationOptions ProductNotificationOptions { get; } = new()
+    {
+        ToastDuration = TimeSpan.FromSeconds(10),
+        ToastPlacement = NotificationPlacement.TopCenter,
+        IsToastStretched = true,
+        IsBannerDismissible = true,
+    };
+
     internal Func<TimeSpan, CancellationToken, Task> DelayAsync { get; set; } =
         static (delay, token) => Task.Delay(delay, token);
 
-    /// <summary>Applies the stored appearance preferences after the base theme is set.</summary>
     internal void ApplyAppearance()
     {
         try
@@ -148,8 +142,6 @@ internal sealed class ShellWindow : IAsyncDisposable
         }
     }
 
-    /// <summary>Stops the polling loops and disposes the presenter.</summary>
-    /// <returns>A task that completes when the presenter has released its resources.</returns>
     public async ValueTask DisposeAsync()
     {
         if (_disposed)
@@ -174,7 +166,6 @@ internal sealed class ShellWindow : IAsyncDisposable
         }
         catch (Exception)
         {
-            // A best-effort hint: without it the close still asks normally.
         }
     }
 
@@ -183,6 +174,12 @@ internal sealed class ShellWindow : IAsyncDisposable
 
     private void OnOpened(object? sender, EventArgs e)
     {
+        if (Environment.GetEnvironmentVariable("VPN_MANAGER_FRAME_TRACE") == "1")
+        {
+            Window.RequestAnimationFrame(_ => Console.Out.WriteLine(
+                $"first-frame {DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()}"));
+        }
+
         _ = InitializeAsync();
     }
 
@@ -231,7 +228,6 @@ internal sealed class ShellWindow : IAsyncDisposable
                 }
                 catch (Exception)
                 {
-                    // A poll is best effort; the next one recovers.
                 }
             }
         }
@@ -248,7 +244,6 @@ internal sealed class ShellWindow : IAsyncDisposable
         }
         catch (Exception)
         {
-            // A monitor hint is best effort; the periodic poll recovers.
         }
     }
 
@@ -267,13 +262,10 @@ internal sealed class ShellWindow : IAsyncDisposable
 
             try
             {
-                // NetworkManager owns autoconnect; the old application retry would
-                // race it and is deliberately not called here.
                 await _presenter.PollStateAsync().ConfigureAwait(true);
             }
             catch (Exception)
             {
-                // The next poll recovers.
             }
         }
     }
@@ -281,17 +273,13 @@ internal sealed class ShellWindow : IAsyncDisposable
     internal static CommandSet ApplicationMenu(bool readOnly) => new(
     [
         new AppCommand("paste", "Paste profile\u2026", IsEnabled: !readOnly, Group: "import"),
-        new AppCommand("import", "Import\u2026", IsEnabled: !readOnly, Group: "import"),
-        new AppCommand("export", "Export\u2026", Group: "import"),
-        new AppCommand("backup", "Back up state\u2026", Group: "state"),
-        new AppCommand("restore", "Restore state\u2026", IsEnabled: !readOnly, Group: "state"),
     ]);
 
     private static AboutInfo BuildAbout() => new(
         TunnelListView.ProductTitle,
         Program.Version,
         string.Concat(
-            "Copyright (C) 2026 Younes BENMOUSSA <younes.benmoussa@pm.me>\n\n",
+            "Copyright (C) 2026 Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>\n\n",
             "This program is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.\n\n",
             "This program is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE."),
         new Uri("https://github.com/benmoussa-younes/vpn-manager"),

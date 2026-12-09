@@ -5,6 +5,10 @@
     <RootNamespace>VpnManager.Helper</RootNamespace>
     <PublishAot>true</PublishAot>
     <StripSymbols>true</StripSymbols>
+    <OptimizationPreference>Speed</OptimizationPreference>
+    <UseSizeOptimizedLinq>false</UseSizeOptimizedLinq>
+    <IlcDehydrate>false</IlcDehydrate>
+    <DebuggerSupport>false</DebuggerSupport>
     <!-- WHY: the helper ships beside the app and runs on the same host, so it
          carries the same x86-64-v3 floor. -->
     <IlcInstructionSet>x86-64-v3</IlcInstructionSet>

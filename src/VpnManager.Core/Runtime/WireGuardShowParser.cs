@@ -5,17 +5,6 @@ using VpnManager.Core.Model;
 
 namespace VpnManager.Core.Runtime;
 
-/// <summary>
-/// Parses the text output of <c>wg show</c> into model objects. It is a pure
-/// function of the text, so it is tested against captured output shapes without
-/// needing WireGuard, root or a display.
-/// </summary>
-/// <remarks>
-/// A line the parser does not recognise inside a known block is ignored: the
-/// text is produced by a tool this application does not control, and a newer
-/// <c>wg</c> adding a line must not make the whole view fail. Structural
-/// mistakes (a property before any <c>interface:</c>) are still refused.
-/// </remarks>
 public static class WireGuardShowParser
 {
     private const string InterfacePrefix = "interface:";
@@ -23,11 +12,6 @@ public static class WireGuardShowParser
     private const string HiddenValue = "(hidden)";
     private const string NoneValue = "(none)";
 
-    /// <summary>
-    /// Parses the whitespace-separated output of <c>wg show interfaces</c>.
-    /// </summary>
-    /// <param name="output">The captured standard output.</param>
-    /// <returns>The interface names in the order printed.</returns>
     public static Result<IReadOnlyList<string>> ParseInterfaceNames(string? output)
     {
         if (string.IsNullOrWhiteSpace(output))
@@ -39,11 +23,6 @@ public static class WireGuardShowParser
         return Result<IReadOnlyList<string>>.Success(names);
     }
 
-    /// <summary>
-    /// Parses the output of <c>wg show</c>, which may describe several interfaces.
-    /// </summary>
-    /// <param name="output">The captured standard output.</param>
-    /// <returns>The interfaces, or a failure naming the offending line.</returns>
     public static Result<IReadOnlyList<WireGuardInterface>> ParseInterfaces(string? output)
     {
         var interfaces = new List<WireGuardInterface>();
@@ -131,13 +110,6 @@ public static class WireGuardShowParser
     private static string[] SplitList(string value) =>
         value.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    /// <summary>
-    /// Reads the age out of a <c>latest handshake</c> value such as
-    /// <c>1 minute, 20 seconds ago</c> or <c>Now</c>.
-    /// </summary>
-    /// <param name="text">The value as printed.</param>
-    /// <param name="age">The parsed age.</param>
-    /// <returns><see langword="true"/> when the shape was recognised.</returns>
     internal static bool TryParseHandshakeAge(string text, out TimeSpan age)
     {
         age = TimeSpan.Zero;
@@ -202,13 +174,6 @@ public static class WireGuardShowParser
         return true;
     }
 
-    /// <summary>
-    /// Reads a transfer value such as <c>1.21 KiB received, 3.50 MiB sent</c>.
-    /// </summary>
-    /// <param name="text">The value as printed.</param>
-    /// <param name="received">The received byte count.</param>
-    /// <param name="sent">The sent byte count.</param>
-    /// <returns><see langword="true"/> when the shape was recognised.</returns>
     internal static bool TryParseTransfer(string text, out long received, out long sent)
     {
         received = 0;
@@ -254,11 +219,6 @@ public static class WireGuardShowParser
         return true;
     }
 
-    /// <summary>
-    /// Reads a keepalive value such as <c>every 25 seconds</c>.
-    /// </summary>
-    /// <param name="text">The value as printed.</param>
-    /// <returns>The interval in seconds, or <see langword="null"/> when off or unrecognised.</returns>
     internal static int? ParseKeepalive(string text)
     {
         var fields = text.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
@@ -298,7 +258,6 @@ public static class WireGuardShowParser
                     break;
 
                 default:
-                    // 'private key' is printed as (hidden) and is never modelled.
                     break;
             }
         }

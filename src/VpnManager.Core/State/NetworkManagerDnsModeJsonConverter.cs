@@ -4,15 +4,8 @@ using VpnManager.Core.NetworkManager;
 
 namespace VpnManager.Core.State;
 
-/// <summary>
-/// Reads a stored DNS mode by name or number and maps a mode the product no longer
-/// offers — the retired full-tunnel mode — to <see cref="NetworkManagerDnsMode.Profile"/>,
-/// its historical behaviour. Without this, one retired value fails the whole state
-/// document and every later write reports the file as unreadable.
-/// </summary>
 public sealed class NetworkManagerDnsModeJsonConverter : JsonConverter<NetworkManagerDnsMode>
 {
-    /// <inheritdoc />
     public override NetworkManagerDnsMode Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
         reader.TokenType switch
         {
@@ -21,7 +14,6 @@ public sealed class NetworkManagerDnsModeJsonConverter : JsonConverter<NetworkMa
             _ => NetworkManagerDnsMode.Profile,
         };
 
-    /// <inheritdoc />
     public override void Write(Utf8JsonWriter writer, NetworkManagerDnsMode value, JsonSerializerOptions options)
     {
         ArgumentNullException.ThrowIfNull(writer);

@@ -12,10 +12,6 @@ using VpnManager.Core.Services;
 
 namespace VpnManager.App.Tests;
 
-/// <summary>
-/// The pane driven by the real presenter and service: selection, save, cancel,
-/// policy on change, foreign connections and the read-only surface.
-/// </summary>
 public sealed class MasterDetailIntegrationTests
 {
     [Fact]
@@ -33,7 +29,7 @@ public sealed class MasterDetailIntegrationTests
             Assert.True(view.PolicyView.IsVisible);
             Assert.True(view.DisplayCardVisible);
             Assert.Equal("wg0", view.DisplayNameBox.Text);
-            Assert.Equal("wg0", view.PaneNameText.Text);
+            Assert.Equal("wg0", view.PaneTitle);
         });
     }
 
@@ -115,8 +111,7 @@ public sealed class MasterDetailIntegrationTests
             await presenter.RefreshAsync();
 
             view.TunnelList.SelectedIndex = 1;
-            Dispatcher.UIThread.RunJobs();
-            await (presenter.PendingOperation ?? Task.CompletedTask);
+            await PumpUntilAsync(() => store.Writes.Any(write => write.Content.Contains("10.10.0.20/32", StringComparison.Ordinal)));
 
             Assert.Equal(0, view.TunnelList.SelectedIndex);
             Assert.Equal(1, host.DialogsService.SavePrompts);
@@ -137,7 +132,7 @@ public sealed class MasterDetailIntegrationTests
 
             view.PolicyView.SearchBox.Text = "corp.example";
             view.PolicyView.ModeBox.SelectedIndex = (int)NetworkManagerDnsMode.Split;
-            await (presenter.PendingOperation ?? Task.CompletedTask);
+            await PumpUntilAsync(() => service.GetPolicy("wg0").SearchDomains.Count > 0);
 
             var policy = service.GetPolicy("wg0");
             Assert.Equal(NetworkManagerDnsMode.Split, policy.DnsMode);
@@ -213,8 +208,7 @@ public sealed class MasterDetailIntegrationTests
             await presenter.RefreshAsync();
 
             view.TunnelList.SelectedIndex = 1;
-            Dispatcher.UIThread.RunJobs();
-            await (presenter.PendingOperation ?? Task.CompletedTask);
+            await PumpUntilAsync(() => host.DialogsService.SavePrompts == 1);
 
             Assert.Equal(0, view.TunnelList.SelectedIndex);
             Assert.Equal("edited", view.OpenEditor!.NameBox.Text);
@@ -229,13 +223,13 @@ public sealed class MasterDetailIntegrationTests
             var (view, presenter, _, _, _) = Build();
             view.ShowTunnels([Row("wg0", "Up")], "wg0");
 
-            Assert.Equal("wg0", view.PaneNameText.Text);
+            Assert.Equal("wg0", view.PaneTitle);
             Assert.True(view.ConnectButton.IsVisible);
             Assert.Equal("Disconnect", view.ConnectButton.Content);
 
             presenter.BeginCreate();
 
-            Assert.Equal("New tunnel", view.PaneNameText.Text);
+            Assert.Equal("New tunnel", view.PaneTitle);
             Assert.False(view.ConnectButton.IsVisible);
             Assert.Equal(-1, view.TunnelList.SelectedIndex);
             Assert.True(view.OpenEditor!.IsVisible);
@@ -244,7 +238,7 @@ public sealed class MasterDetailIntegrationTests
     }
 
     [Fact]
-    public async Task The_edit_pane_does_not_repeat_the_transfer_rates()
+    public async Task The_bandwidth_card_shows_the_selected_tunnel_rates()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -256,8 +250,8 @@ public sealed class MasterDetailIntegrationTests
             });
 
             var labels = Texts(view.DetailPane);
-            Assert.DoesNotContain(labels, text => text.StartsWith("\u2193", StringComparison.Ordinal));
-            Assert.DoesNotContain(labels, text => text.StartsWith("\u2191", StringComparison.Ordinal));
+            Assert.Contains("\u2193 1.5 MB/s", labels);
+            Assert.Contains("\u2191 120 kB/s", labels);
             Assert.Equal("\u2193 1.5 MB/s|\u2191 120 kB/s", view.RowTransferText("wg0"));
             return Task.CompletedTask;
         });
@@ -316,8 +310,7 @@ public sealed class MasterDetailIntegrationTests
             Assert.False(host.Snapshot!.IsDirty, "a fresh selection must not be dirty");
 
             Select(view, 1);
-            Dispatcher.UIThread.RunJobs();
-            await (presenter.PendingOperation ?? Task.CompletedTask);
+            await PumpUntilAsync(() => view.PaneTitle == "wg1");
             Assert.Equal(0, host.DialogsService.SavePrompts);
 
             window.Close();
@@ -385,6 +378,20 @@ public sealed class MasterDetailIntegrationTests
         Dispatcher.UIThread.RunJobs();
     }
 
+    private static async Task PumpUntilAsync(Func<bool> condition)
+    {
+        for (var attempt = 0; attempt < 5000; attempt++)
+        {
+            Dispatcher.UIThread.RunJobs();
+            if (condition())
+            {
+                return;
+            }
+
+            await Task.Yield();
+        }
+    }
+
     private static (TunnelListView View, TunnelListPresenter Presenter, FakeConfigStore Store, TunnelService Service, FakeApplicationHost Host) Build(
         bool withFile = true,
         bool foreign = false)
@@ -401,11 +408,17 @@ public sealed class MasterDetailIntegrationTests
             networkManager.Connections.Add(new NetworkManagerConnection("Corp", "wg0", false, ["user:alice"]));
         }
 
+        var state = new FakeStateStore();
+        if (withFile)
+        {
+            state.SeedCreated("wg0");
+        }
+
         var service = new TunnelService(
             store,
             new FakeRuntimeInspector(),
             TunnelScope.User,
-            new FakeStateStore(),
+            state,
             networkManager,
             "alice",
             importDirectory: Path.Combine(Path.GetTempPath(), "vpn-manager-pane-tests", Guid.NewGuid().ToString("N")));

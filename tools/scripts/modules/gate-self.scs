@@ -1,6 +1,5 @@
-# SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@pm.me>
+# SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
-# gate-self — the profile contract: route presence and the executed-check count.
 
 import "./repo.scs" as repo
 import "./contract.scs" as contract

@@ -4,11 +4,6 @@ using VpnManager.Core.Runtime;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The IPv6 completeness of a profile and the host check. A profile is complete only
-/// with an address and <c>::/0</c>; a partial IPv6 (or a complete one on a host with
-/// no global IPv6) is stripped so no connection is left half-configured.
-/// </summary>
 public sealed class Ipv6ProfileTests
 {
     private const string V4Only = """

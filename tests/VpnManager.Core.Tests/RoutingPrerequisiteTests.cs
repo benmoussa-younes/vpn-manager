@@ -4,11 +4,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The full-tunnel prerequisite: a strict reverse-path filter without the packet
-/// mark is the setting that black-holes a tunnel to a remote endpoint. The reader is
-/// read-only, so the application can only detect and warn.
-/// </summary>
 public sealed class RoutingPrerequisiteTests
 {
     private const string SrcPath = "/proc/sys/net/ipv4/conf/all/src_valid_mark";

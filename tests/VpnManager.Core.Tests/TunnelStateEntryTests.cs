@@ -4,10 +4,6 @@ using VpnManager.Core.State;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The stored policy outlives a mode that no longer exists: the retired
-/// full-tunnel mode was stored as <c>3</c>.
-/// </summary>
 public sealed class TunnelStateEntryTests
 {
     private static readonly JsonSerializerOptions Json = new() { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };

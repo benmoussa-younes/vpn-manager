@@ -4,10 +4,6 @@ using VpnManager.Core.Validation;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// One test per validation rule, each refusing with a specific code and an
-/// actionable message. A message must never quote key material.
-/// </summary>
 public sealed class TunnelValidatorTests
 {
     [Fact]

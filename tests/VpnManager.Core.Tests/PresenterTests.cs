@@ -8,10 +8,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The presenter owns every decision; these tests drive it with a recording view
-/// and assert both the decisions and the redaction boundary.
-/// </summary>
 public sealed class TunnelListPresenterTests
 {
     [Fact]
@@ -74,8 +70,6 @@ public sealed class TunnelListPresenterTests
 
         await context.Presenter.SaveAsync(CreateInput(privateKey: TestData.InterfacePrivateKey));
 
-        // The pane reloads the saved profile after the save; the editor stays
-        // visible with the stored values instead of closing to an empty page.
         Assert.True(context.View.EditorVisible);
         Assert.False(context.View.Editor!.IsNew);
         var write = Assert.Single(context.Store.Writes);
@@ -90,7 +84,9 @@ public sealed class TunnelListPresenterTests
     [Fact]
     public async Task Saving_an_edit_preserves_the_stored_wg_quick_hooks()
     {
-        var context = CreateContext();
+        var state = new FakeApplicationStateStore();
+        state.SeedCreated("wg0", TunnelScope.System);
+        var context = CreateContext(state);
         context.Store.Files["wg0"] = TestData.SampleConfigText;
 
         await context.Presenter.BeginEditAsync("wg0");
@@ -240,6 +236,115 @@ public sealed class TunnelListPresenterTests
     }
 
     [Fact]
+    public async Task Importing_opens_the_editor_with_the_imported_configuration()
+    {
+        var context = CreateContext();
+        context.Store.External["/tmp/wg7.conf"] = TestData.SampleConfigText;
+
+        await context.Presenter.ImportAsync("/tmp/wg7.conf");
+
+        Assert.True(context.View.EditorVisible);
+        Assert.NotNull(context.View.Editor);
+        Assert.Equal("wg7", context.View.Editor!.Name);
+        Assert.False(context.View.Editor.IsNew);
+        Assert.Equal("10.10.0.11/32", context.View.Editor.Addresses);
+        Assert.Equal("10.10.0.1", context.View.Editor.Dns);
+        Assert.Equal(2, context.View.Editor.Peers.Count);
+        Assert.Equal("wg7", context.View.SelectedName);
+    }
+
+    [Fact]
+    public async Task Importing_a_long_stem_suggests_a_short_name_and_the_full_display_name()
+    {
+        var context = CreateContext();
+        const string path = "/tmp/test-secure-core-IS-FR-3.conf";
+        context.Store.External[path] = TestData.SampleConfigText;
+
+        await context.Presenter.ImportAsync(path);
+
+        Assert.NotNull(context.View.ImportDefaults);
+        Assert.Equal(path, context.View.ImportDefaults.SourcePath);
+        Assert.Equal("test-secure-cor", context.View.ImportDefaults.TunnelName);
+        Assert.Equal("test-secure-core-IS-FR-3", context.View.ImportDefaults.DisplayName);
+    }
+
+    [Fact]
+    public async Task Importing_stores_the_chosen_tunnel_name_and_the_display_name()
+    {
+        var state = new FakeApplicationStateStore();
+        var context = CreateContext(state);
+        const string path = "/tmp/test-secure-core-IS-FR-3.conf";
+        context.Store.External[path] = TestData.SampleConfigText;
+        context.View.ImportAnswer = new ImportChoice("tsc-fr3", "test-secure-core-IS-FR-3", false);
+
+        await context.Presenter.ImportAsync(path);
+
+        Assert.True(context.Store.Files.ContainsKey("tsc-fr3"));
+        Assert.False(context.Store.Files.ContainsKey("test-secure-core-IS-FR-3"));
+        Assert.Equal("test-secure-core-IS-FR-3", state.State.DisplayNames["tsc-fr3"]);
+        Assert.Equal("tsc-fr3", context.View.SelectedName);
+        Assert.NotNull(context.View.Editor);
+        Assert.Equal("tsc-fr3", context.View.Editor!.Name);
+    }
+
+    [Fact]
+    public async Task Importing_does_not_announce_a_display_name_it_did_not_store()
+    {
+        var context = CreateContext();
+        const string path = "/tmp/test-secure-core-IS-FR-3.conf";
+        context.Store.External[path] = TestData.SampleConfigText;
+        context.View.ImportAnswer = new ImportChoice("tsc-fr3", "test-secure-core-IS-FR-3", false);
+
+        await context.Presenter.ImportAsync(path);
+
+        Assert.DoesNotContain(context.View.Toasts, toast => toast.Contains("test-secure-core-IS-FR-3", StringComparison.Ordinal));
+        Assert.Contains(context.View.Toasts, toast => toast.Contains("tsc-fr3", StringComparison.Ordinal));
+        Assert.NotNull(context.View.Error);
+    }
+
+    [Fact]
+    public async Task Importing_removes_the_source_when_the_operator_asks()
+    {
+        var context = CreateContext(new FakeApplicationStateStore());
+        const string path = "/tmp/test-secure-core-IS-FR-3.conf";
+        context.Store.External[path] = TestData.SampleConfigText;
+        context.View.ImportAnswer = new ImportChoice("tsc-fr3", "test-secure-core-IS-FR-3", true);
+
+        await context.Presenter.ImportAsync(path);
+
+        Assert.Equal([path], context.Store.RemovedFiles);
+        Assert.Null(context.View.Error);
+    }
+
+    [Fact]
+    public async Task Importing_keeps_the_source_when_the_operator_declines()
+    {
+        var context = CreateContext();
+        const string path = "/tmp/test-secure-core-IS-FR-3.conf";
+        context.Store.External[path] = TestData.SampleConfigText;
+
+        await context.Presenter.ImportAsync(path);
+
+        Assert.Empty(context.Store.RemovedFiles);
+        Assert.True(context.Store.Files.ContainsKey("test-secure-cor"));
+    }
+
+    [Fact]
+    public async Task Importing_a_cancelled_prompt_stores_nothing()
+    {
+        var context = CreateContext();
+        const string path = "/tmp/test-secure-core-IS-FR-3.conf";
+        context.Store.External[path] = TestData.SampleConfigText;
+        context.View.CancelImport = true;
+
+        await context.Presenter.ImportAsync(path);
+
+        Assert.Empty(context.Store.Files);
+        Assert.Empty(context.Store.RemovedFiles);
+        Assert.Null(context.View.Error);
+    }
+
+    [Fact]
     public async Task Importing_an_unusable_file_is_shown_as_an_error()
     {
         var context = CreateContext();
@@ -343,11 +448,13 @@ public sealed class TunnelListPresenterTests
         ],
     };
 
-    private static Context CreateContext()
+    private static Context CreateContext(FakeApplicationStateStore? state = null)
     {
         var store = new FakeWireGuardConfigStore();
         var inspector = new FakeWireGuardRuntimeInspector();
-        var service = new TunnelService(store, inspector);
+        var service = state is null
+            ? new TunnelService(store, inspector)
+            : new TunnelService(store, inspector, stateStore: state);
         var view = new FakeTunnelView();
         var presenter = new TunnelListPresenter(view, service);
         return new Context(presenter, view, store, inspector);
@@ -360,7 +467,6 @@ public sealed class TunnelListPresenterTests
         FakeWireGuardRuntimeInspector Inspector);
 }
 
-/// <summary>The editor text to domain mapping.</summary>
 public sealed class EditorInputMapperTests
 {
     [Fact]

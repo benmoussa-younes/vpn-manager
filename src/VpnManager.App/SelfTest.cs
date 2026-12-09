@@ -5,12 +5,6 @@ using VpnManager.Core.Validation;
 
 namespace VpnManager.App;
 
-/// <summary>
-/// The display-free claims the published Native AOT binary proves with
-/// <c>--self-test</c>: the parser, the validator, the path identity, the launch
-/// options and the process redaction. It needs no display, no network and no
-/// writable path outside <c>/tmp</c>.
-/// </summary>
 internal static class SelfTest
 {
     internal static int Run(TextWriter output)

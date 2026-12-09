@@ -3,62 +3,31 @@ using VpnManager.Core.Model;
 
 namespace VpnManager.Core.Runtime;
 
-/// <summary>
-/// Reads live WireGuard state and generates key material. Every method is a
-/// failure value on failure, never an exception.
-/// </summary>
 public interface IWireGuardRuntimeInspector
 {
-    /// <summary>Lists the interface names the kernel currently reports.</summary>
-    /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns>The names.</returns>
     Task<Result<IReadOnlyList<string>>> ListInterfaceNamesAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Reads every interface with its peers and counters.</summary>
-    /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns>The interfaces.</returns>
     Task<Result<IReadOnlyList<WireGuardInterface>>> ListInterfacesAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Reads one interface with its peers and counters.</summary>
-    /// <param name="name">The interface name.</param>
-    /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns>The interface.</returns>
     Task<Result<WireGuardInterface>> GetInterfaceAsync(string name, CancellationToken cancellationToken = default);
 
-    /// <summary>Generates a private key with <c>wg genkey</c>.</summary>
-    /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns>The key, wrapped so it cannot be printed.</returns>
     Task<Result<SecretKey>> GeneratePrivateKeyAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Generates a preshared key with <c>wg genpsk</c>.</summary>
-    /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns>The key, wrapped so it cannot be printed.</returns>
     Task<Result<SecretKey>> GeneratePresharedKeyAsync(CancellationToken cancellationToken = default);
 
-    /// <summary>Derives the public key of a private key with <c>wg pubkey</c>.</summary>
-    /// <param name="privateKey">The private key.</param>
-    /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns>The public key, which is safe to display.</returns>
     Task<Result<string>> DerivePublicKeyAsync(SecretKey privateKey, CancellationToken cancellationToken = default);
 }
 
-/// <summary>
-/// The runtime inspector over the command runner. It contains no process
-/// handling: it builds a semantic command, runs it, and parses the text.
-/// </summary>
 public sealed class WireGuardRuntimeInspector : IWireGuardRuntimeInspector
 {
     private readonly IWireGuardCommandRunner _runner;
 
-    /// <summary>Initializes the inspector.</summary>
-    /// <param name="runner">The command boundary.</param>
     public WireGuardRuntimeInspector(IWireGuardCommandRunner runner)
     {
         ArgumentNullException.ThrowIfNull(runner);
         _runner = runner;
     }
 
-    /// <inheritdoc />
     public async Task<Result<IReadOnlyList<string>>> ListInterfaceNamesAsync(CancellationToken cancellationToken = default)
     {
         var result = await _runner.RunAsync(WireGuardCommand.ShowInterfaces(), cancellationToken).ConfigureAwait(false);
@@ -67,7 +36,6 @@ public sealed class WireGuardRuntimeInspector : IWireGuardRuntimeInspector
             : Result<IReadOnlyList<string>>.Failure(result.Error);
     }
 
-    /// <inheritdoc />
     public async Task<Result<IReadOnlyList<WireGuardInterface>>> ListInterfacesAsync(CancellationToken cancellationToken = default)
     {
         var result = await _runner.RunAsync(WireGuardCommand.ShowAll(), cancellationToken).ConfigureAwait(false);
@@ -76,7 +44,6 @@ public sealed class WireGuardRuntimeInspector : IWireGuardRuntimeInspector
             : Result<IReadOnlyList<WireGuardInterface>>.Failure(result.Error);
     }
 
-    /// <inheritdoc />
     public async Task<Result<WireGuardInterface>> GetInterfaceAsync(string name, CancellationToken cancellationToken = default)
     {
         var result = await _runner.RunAsync(WireGuardCommand.ShowInterface(name), cancellationToken).ConfigureAwait(false);
@@ -100,15 +67,12 @@ public sealed class WireGuardRuntimeInspector : IWireGuardRuntimeInspector
         return Result<WireGuardInterface>.Success(match ?? interfaces[0]);
     }
 
-    /// <inheritdoc />
     public Task<Result<SecretKey>> GeneratePrivateKeyAsync(CancellationToken cancellationToken = default) =>
         GenerateKeyAsync(WireGuardCommand.GeneratePrivateKey(), cancellationToken);
 
-    /// <inheritdoc />
     public Task<Result<SecretKey>> GeneratePresharedKeyAsync(CancellationToken cancellationToken = default) =>
         GenerateKeyAsync(WireGuardCommand.GeneratePresharedKey(), cancellationToken);
 
-    /// <inheritdoc />
     public async Task<Result<string>> DerivePublicKeyAsync(SecretKey privateKey, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(privateKey);
@@ -135,7 +99,6 @@ public sealed class WireGuardRuntimeInspector : IWireGuardRuntimeInspector
 
         var key = output.StandardOutput.Trim();
 
-        // The failure message names the command, never the produced key.
         return Validation.WireGuardKey.IsValid(key)
             ? Result<SecretKey>.Success(SecretKey.FromValue(key))
             : Result<SecretKey>.Failure(WireGuardErrors.KeyGenerationFailed($"{command} did not produce a 32-byte base64 key."));

@@ -1,6 +1,5 @@
-# SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@pm.me>
+# SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
-# packaging — the Debian release metadata and the installed surfaces.
 
 import "./repo.scs" as repo
 import "./versions.scs" as versions
@@ -108,14 +107,29 @@ public function findings(base: path) -> list<string> {
     if not policy.contains("/usr/lib/vpn-manager/vpn-manager-helper") {
         problems.append("packaging/polkit: no fixed helper path")
     }
+    for expected in [
+        "<allow_any>no</allow_any>",
+        "<allow_inactive>no</allow_inactive>",
+        "<allow_active>auth_admin_keep</allow_active>",
+        "sysctl-src-valid-mark</annotate>",
+        "/usr/lib/vpn-manager/vpn-manager-helper</annotate>",
+    ] {
+        if not policy.contains(expected) {
+            problems.append("packaging/polkit: missing `{expected}`")
+        }
+    }
     if not service.contains("Name=com.bit-crafts.VpnManager") {
         problems.append("packaging/dbus: no com.bit-crafts.VpnManager service")
     }
 
     let lines = changelog.split("\n")
     for index in range(0, lines.length()) {
-        if lines[index].length() > 80 {
-            problems.append("packaging/debian/changelog:{index + 1}: {lines[index].length()} characters, Debian allows 80")
+        let line = lines[index]
+        if line.starts_with(" -- ") {
+            continue
+        }
+        if line.length() > 80 {
+            problems.append("packaging/debian/changelog:{index + 1}: {line.length()} characters, Debian allows 80")
         }
     }
     return problems

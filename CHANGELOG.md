@@ -6,6 +6,67 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-09
+
+### Added
+
+- Importing a profile asks for the interface name (sanitised and cut to the 15
+  characters the kernel accepts) and the display name (the full file stem, the
+  NetworkManager connection id), stores the alias, and offers to remove the
+  source file once the copy is stored.
+- The tunnel pane carries Export, Delete, Cancel and Save in one row at its top;
+  the chrome subtitle carries the tunnel name and the pane keeps the state and
+  the source line.
+- New and Refresh are icon buttons with a tooltip and an automation name.
+- The pane shows the selected tunnel's live bandwidth as a sparkline under the
+  peers, and says so when the tunnel is not connected instead of drawing zeros.
+- The DNS mode and the routing mode are derived from the profile, and a
+  combination that can send queries outside the tunnel — a full route with the
+  system resolver, a full route with split DNS, a mesh with the profile resolver
+  — is shown as a persistent banner and confirmed before a manual change
+  introduces it.
+- An eight-case matrix covers the DNS mode against the routing mode.
+
+### Fixed
+
+- The DNS is applied before the autoconnect, so a connection that starts on a
+  policy change no longer carries the previous resolver.
+- DNS-over-TLS is opportunistic on the tunnel connection (`connection.dns-over-tls 1`,
+  fall back to plain DNS) and the default (`-1`) is restored in system mode. With
+  the host's global `DNSOverTLS=yes`, the plain resolver inside the tunnel was
+  queried on port 853 with no fallback and every internet name timed out while
+  the tunnel was up; the LAN routing domains kept working, which made it look
+  like a partial failure. The resolver inside WireGuard needs no TLS of its own.
+- The `ipv6.*` resolver fields are skipped when the interface disables IPv6;
+  `nmcli` no longer validates fields NetworkManager ignores.
+- Importing opens the configuration in the editor instead of leaving the row
+  selected over an empty form.
+
+### Changed
+
+- An imported profile is read-only: its configuration, routing and DNS mode
+  follow the `.conf`, and only connect, export, delete, the display name and
+  auto-reconnect stay editable. A profile created with `+` stays editable, and
+  several profiles may share one tunnel address; only one of them can be up at a
+  time.
+- Core moves to `v0.4.2`: an expected failure is a dismissible banner at the top
+  instead of a corner toast, a success toast lasts ten seconds and sits at the
+  top centre, and the current DNS warning keeps the same banner.
+- Every expected failure logs its `CoreError` message beside its code.
+- The notice address is `younes.benmoussa@bit-crafts.com` everywhere.
+- The code and the scripts carry no comment except the two SPDX header lines.
+- The public API baseline and its analyzer are gone; the product publishes no
+  package and promises no binary compatibility.
+
+### Removed
+
+- The state backup and restore commands, their file pickers, the presenter
+  methods and their tests: the feature was incomplete and is gone rather than
+  half-offered, with the store helpers only it used.
+- The Export, Import, "Back up state" and "Restore state" entries of the
+  application menu. Export is a pane action and Import a glyph beside New and
+  Refresh; only Paste profile stays in the menu.
+
 ## [0.1.1] - 2026-12-09
 
 ### Added

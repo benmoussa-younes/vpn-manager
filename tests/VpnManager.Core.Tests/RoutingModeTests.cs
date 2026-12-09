@@ -3,10 +3,6 @@ using VpnManager.Core.Model;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The full/split convergence: the same transformation the workstation's
-/// <c>ensure_wg_mode_directives</c> applies, expressed as a pure function.
-/// </summary>
 public sealed class RoutingModeTests
 {
     [Fact]

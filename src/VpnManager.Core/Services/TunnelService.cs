@@ -10,18 +10,6 @@ using VpnManager.Core.Validation;
 
 namespace VpnManager.Core.Services;
 
-/// <summary>
-/// The application operations over WireGuard: list, read, create, edit, delete,
-/// start, stop, import, export and key generation. Every effect crosses an
-/// interface (<see cref="IWireGuardConfigStore"/>,
-/// <see cref="IWireGuardRuntimeInspector"/>),
-/// so the whole service is exercised with fakes and no privilege.
-/// </summary>
-/// <remarks>
-/// The service keeps the application's memory (<see cref="IApplicationStateStore"/>)
-/// in step with the truth: the system configuration directory is root-only, so
-/// without this index a configured tunnel would vanish from the list while down.
-/// </remarks>
 public sealed class TunnelService
 {
     private readonly IWireGuardConfigStore _store;
@@ -37,21 +25,6 @@ public sealed class TunnelService
     private HashSet<string> _networkManagerNames = new(StringComparer.Ordinal);
     private Dictionary<string, string> _networkManagerInterfaces = new(StringComparer.Ordinal);
 
-    /// <summary>Initializes the service.</summary>
-    /// <param name="store">The configuration store.</param>
-    /// <param name="runtime">The runtime reader.</param>
-    /// <param name="scope">The scope this service manages.</param>
-    /// <param name="stateStore">The application memory, or <see langword="null"/> when there is none.</param>
-    /// <param name="networkManager">The NetworkManager boundary, or <see langword="null"/> when the machine has none.</param>
-    /// <param name="networkManagerOwner">When set, only the NetworkManager connections this account owns are shown (the user scope).</param>
-    /// <param name="readOnly">When set, every mutating operation is refused.</param>
-    /// <param name="dnsStateReader">The resolver-state reader, or <see langword="null"/> when there is none.</param>
-    /// <param name="fileSystem">The file-system seam, used to read the host's IPv6 state, or <see langword="null"/>.</param>
-    /// <param name="importDirectory">
-    /// The owner-only directory the temporary NetworkManager profile is written
-    /// under; a null value uses the per-user runtime directory, or the
-    /// application state directory when the host supplies neither.
-    /// </param>
     public TunnelService(
         IWireGuardConfigStore store,
         IWireGuardRuntimeInspector runtime,
@@ -81,20 +54,8 @@ public sealed class TunnelService
             ?? Path.Combine(Path.GetTempPath(), string.Concat("vpn-manager-", Environment.UserName));
     }
 
-    /// <summary>Gets the directory the configuration files live in.</summary>
     public string ConfigDirectory => _store.ConfigDirectory;
 
-    /// <summary>
-    /// Lists the tunnels the machine knows about: the configured names merged
-    /// with the interfaces the kernel reports.
-    /// </summary>
-    /// <param name="reconcile">
-    /// When <see langword="true"/> and the directory is unreadable, ask the elevated
-    /// listing (which prompts once) to confirm which tunnels exist, then prune the
-    /// memory.
-    /// </param>
-    /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns>The rows, or a failure when neither source could be read.</returns>
     public async Task<Result<IReadOnlyList<TunnelSummary>>> ListTunnelsAsync(bool reconcile = false, CancellationToken cancellationToken = default)
     {
         var configured = _store.ListTunnelNames();
@@ -124,8 +85,6 @@ public sealed class TunnelService
 
         if (configuredNames is null)
         {
-            // The directory could not be read without elevation; fall back to the
-            // application's memory so a configured tunnel stays visible while down.
             foreach (var name in known.Keys)
             {
                 all.Add(name);
@@ -133,8 +92,6 @@ public sealed class TunnelService
         }
         else if (reconcile)
         {
-            // Only an explicit synchronize rewrites the memory; a passive read (a poll
-            // or --diagnostics) must not touch the state document.
             Reconcile(configuredNames);
         }
 
@@ -165,8 +122,6 @@ public sealed class TunnelService
 
             if (!hasConfiguration && connection is not null)
             {
-                // A connection this application did not create: it is listed and
-                // connectable, and only NetworkManager may edit or delete it.
                 rows.Add(ForeignRow(connection, runtimeNames, displayNames.GetValueOrDefault(connection.Name)));
                 represented.Add(connection.Name);
                 continue;
@@ -204,9 +159,6 @@ public sealed class TunnelService
                 note = entry.Verified ? null : "Not verified yet; authenticate to confirm it still exists.";
             }
 
-            // The profile is the application's own even after it has been imported
-            // into NetworkManager, so it keeps no "managed" note; only the state
-            // follows NetworkManager when the interface is not visible to us.
             var state = runtimeNames is not null
                 ? runtimeNames.Contains(name, StringComparer.Ordinal) || connection?.IsActive == true
                     ? TunnelState.Up
@@ -219,8 +171,6 @@ public sealed class TunnelService
             represented.Add(name);
             if (connection is not null)
             {
-                // The connection id follows the display name, so the foreign-row
-                // pass must not list the same connection a second time under it.
                 represented.Add(connection.Name);
             }
         }
@@ -240,9 +190,6 @@ public sealed class TunnelService
         return Result<IReadOnlyList<TunnelSummary>>.Success(rows);
     }
 
-    // A NetworkManager connection this application did not create: no configuration
-    // read here, because the system directory prompts and a plain list must never
-    // raise a polkit prompt.
     private static TunnelSummary ForeignRow(NetworkManagerConnection connection, IReadOnlyList<string>? runtimeNames, string? displayName)
     {
         var isUp = connection.IsActive
@@ -259,10 +206,6 @@ public sealed class TunnelService
             displayName);
     }
 
-    /// <summary>
-    /// Lists the NetworkManager WireGuard connections the current session may see:
-    /// every one for the system scope, only the owned ones for a named account.
-    /// </summary>
     private async Task<Result<IReadOnlyList<NetworkManagerConnection>>> TryListNetworkManagerAsync(CancellationToken cancellationToken)
     {
         if (_networkManager is null)
@@ -288,7 +231,6 @@ public sealed class TunnelService
         return listed.TryGetValue(out var connections) ? connections : [];
     }
 
-    /// <summary>The connection id a tunnel uses: its display name, or the real name.</summary>
     private string EffectiveId(string name)
     {
         var displayNames = DisplayNames();
@@ -297,7 +239,6 @@ public sealed class TunnelService
             : name;
     }
 
-    /// <summary>Finds the NetworkManager connection that carries a name, refreshing the cache.</summary>
     private async Task<NetworkManagerConnection?> FindNetworkManagerConnectionAsync(string name, CancellationToken cancellationToken)
     {
         var found = await TryFindNetworkManagerConnectionAsync(name, cancellationToken).ConfigureAwait(false);
@@ -319,13 +260,11 @@ public sealed class TunnelService
 
         CacheNetworkManager(connections);
         var effectiveId = EffectiveId(name);
-        // The id follows the display name; the interface is the stable identity.
         return Result<NetworkManagerConnection?>.Success(connections.FirstOrDefault(connection =>
             string.Equals(connection.Name, effectiveId, StringComparison.Ordinal) ||
             string.Equals(connection.InterfaceName, name, StringComparison.Ordinal)));
     }
 
-    /// <summary>Caches the connection names and the interface each one creates.</summary>
     private void CacheNetworkManager(IReadOnlyList<NetworkManagerConnection> connections)
     {
         var names = new HashSet<string>(StringComparer.Ordinal);
@@ -340,13 +279,6 @@ public sealed class TunnelService
         _networkManagerInterfaces = interfaces;
     }
 
-    /// <summary>
-    /// Maps a tunnel name to the kernel interface its counters live on: the
-    /// interface a NetworkManager connection creates, or the name itself for a
-    /// wg-quick file. A connection id is not always an interface name.
-    /// </summary>
-    /// <param name="tunnelName">The tunnel name.</param>
-    /// <returns>The interface name to read the counters from.</returns>
     public string ResolveInterfaceName(string tunnelName)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(tunnelName);
@@ -375,9 +307,6 @@ public sealed class TunnelService
         return state.DisplayNames;
     }
 
-    // When the configured list is readable, it is the truth for which tunnels
-    // exist in this scope; the memory is rewritten to match it and the entries are
-    // marked verified.
     private void Reconcile(IReadOnlyList<string> configuredNames)
     {
         if (_stateStore is null || !_stateStore.Load().TryGetValue(out var state))
@@ -389,7 +318,7 @@ public sealed class TunnelService
 
         var reconciled = configuredNames
             .Select(name => state.Tunnels.FirstOrDefault(entry => entry.Scope == _scope && string.Equals(entry.Name, name, StringComparison.Ordinal))
-                ?? new TunnelStateEntry { Name = name, Scope = _scope, Source = "unknown" })
+                ?? CreateEntry(name))
             .Select(entry => entry with { Verified = true })
             .OrderBy(entry => entry.Name, StringComparer.Ordinal)
             .ToArray();
@@ -397,12 +326,19 @@ public sealed class TunnelService
         var next = otherScopes.Concat(reconciled).ToArray();
         if (state.Tunnels.SequenceEqual(next))
         {
-            // The index already matches the truth: a refresh must not rewrite it.
             return;
         }
 
         _ = _stateStore.Save(state with { Tunnels = next });
     }
+
+    private TunnelStateEntry CreateEntry(string name) => new()
+    {
+        Name = name,
+        Scope = _scope,
+        Source = "unknown",
+        DnsMode = DeriveDnsMode(name),
+    };
 
     private void Remember(TunnelConfiguration configuration, string source)
     {
@@ -422,7 +358,7 @@ public sealed class TunnelService
             UpdatedAt = DateTimeOffset.UtcNow,
             Verified = true,
             AutoReconnect = existing?.AutoReconnect ?? true,
-            DnsMode = existing?.DnsMode ?? NetworkManagerDnsMode.Profile,
+            DnsMode = existing?.DnsMode ?? PolicyDefaults.DnsMode(configuration),
             DnsSearchDomains = existing?.DnsSearchDomains ?? [],
         };
 
@@ -452,13 +388,8 @@ public sealed class TunnelService
         _ = _stateStore.Save(state with { Tunnels = tunnels, DisplayNames = displayNames });
     }
 
-    /// <summary>Reads and parses the stored configuration of a tunnel.</summary>
-    /// <param name="name">The tunnel name.</param>
-    /// <returns>The configuration, or a failure.</returns>
     public Result<TunnelConfiguration> LoadConfiguration(string name)
     {
-        // A file the application owns is the profile's truth, even after it has been
-        // imported into NetworkManager; a connection with no file is foreign.
         var exists = _store.Exists(name);
         if (exists.TryGetValue(out var hasFile) && hasFile)
         {
@@ -473,20 +404,8 @@ public sealed class TunnelService
             : Result<TunnelConfiguration>.Failure(WireGuardErrors.ConfigNotFound(name));
     }
 
-    /// <summary>Renders a configuration as wg-quick text.</summary>
-    /// <param name="configuration">The configuration.</param>
-    /// <returns>The text.</returns>
     public static string Render(TunnelConfiguration configuration) => WireGuardConfigWriter.Write(configuration);
 
-    /// <summary>
-    /// Sets the operator's display name for a tunnel. It changes only what the
-    /// application shows: the configuration file, the interface and the
-    /// NetworkManager connection id follows the display name. An empty name clears
-    /// the alias and restores the real connection id.
-    /// </summary>
-    /// <param name="name">The real tunnel name.</param>
-    /// <param name="displayName">The display name, or empty to show the real name.</param>
-    /// <returns>The name now shown (the real name when cleared), or a failure.</returns>
     public async Task<Result<string>> SetDisplayName(
         string name,
         string? displayName,
@@ -512,8 +431,6 @@ public sealed class TunnelService
                 "A display name is at most 64 characters."));
         }
 
-        // The display name becomes the NetworkManager connection id: it is one
-        // command argument, so an option-shaped or control-bearing value is refused.
         if (trimmed.StartsWith('-') || trimmed.Any(char.IsControl))
         {
             return Result<string>.Failure(WireGuardErrors.Validation(
@@ -589,8 +506,6 @@ public sealed class TunnelService
             names[name] = effectiveId;
         }
 
-        // Store the alias before touching NetworkManager: if the state cannot be
-        // written, the rename never happened, so the two cannot diverge silently.
         var saved = _stateStore.Save(state with { DisplayNames = names });
         if (!saved.IsSuccess)
         {
@@ -604,8 +519,6 @@ public sealed class TunnelService
                 .ConfigureAwait(false);
             if (!renamed.IsSuccess)
             {
-                // Best effort: put the old alias back so the app and NetworkManager
-                // keep the same name after a refused rename.
                 _ = _stateStore.Save(state with { DisplayNames = state.DisplayNames });
                 return Result<string>.Failure(renamed.Error);
             }
@@ -614,14 +527,8 @@ public sealed class TunnelService
         return Result<string>.Success(effectiveId);
     }
 
-    /// <summary>Validates a configuration without touching the file system.</summary>
-    /// <param name="configuration">The configuration.</param>
-    /// <returns>The configuration, or the first failure.</returns>
     public static Result<TunnelConfiguration> Validate(TunnelConfiguration configuration) => TunnelValidator.Validate(configuration);
 
-    /// <summary>Creates a new tunnel configuration file.</summary>
-    /// <param name="configuration">The configuration; it is validated first.</param>
-    /// <returns>The written path, or a failure.</returns>
     public Result<string> Create(TunnelConfiguration configuration)
     {
         if (_readOnly)
@@ -650,9 +557,6 @@ public sealed class TunnelService
         return written;
     }
 
-    /// <summary>Replaces an existing tunnel configuration file.</summary>
-    /// <param name="configuration">The configuration; it is validated first.</param>
-    /// <returns>The written path, or a failure.</returns>
     public Result<string> Update(TunnelConfiguration configuration)
     {
         if (_readOnly)
@@ -677,6 +581,11 @@ public sealed class TunnelService
             return Result<string>.Failure(WireGuardErrors.ConfigNotFound(value.Name));
         }
 
+        if (IsImported(value.Name))
+        {
+            return Result<string>.Failure(ImportedProfileImmutable(value.Name));
+        }
+
         var written = _store.Write(value.Name, WireGuardConfigWriter.Write(value));
         if (written.IsSuccess)
         {
@@ -686,10 +595,6 @@ public sealed class TunnelService
         return written;
     }
 
-    /// <summary>Deletes a tunnel configuration file.</summary>
-    /// <param name="name">The tunnel name.</param>
-    /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns>The deleted path, or a failure.</returns>
     public async Task<Result<string>> DeleteAsync(string name, CancellationToken cancellationToken = default)
     {
         if (_readOnly)
@@ -724,9 +629,6 @@ public sealed class TunnelService
         var deleted = _store.Delete(name);
         if (deleted.IsSuccess)
         {
-            // The profile is imported into NetworkManager; deleting the file must not
-            // leave the operator's own connection behind. A connection this account
-            // does not own is never deleted here.
             if (_networkManager is not null)
             {
                 var owned = await FindNetworkManagerConnectionAsync(name, cancellationToken).ConfigureAwait(false);
@@ -742,10 +644,6 @@ public sealed class TunnelService
         return deleted;
     }
 
-    /// <summary>Brings a tunnel up through NetworkManager.</summary>
-    /// <param name="name">The tunnel name.</param>
-    /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns>The tunnel name, or a failure.</returns>
     public async Task<Result<string>> StartAsync(string name, CancellationToken cancellationToken = default)
     {
         if (_readOnly)
@@ -758,9 +656,6 @@ public sealed class TunnelService
             return Result<string>.Failure(WireGuardErrors.NetworkManagerUnavailable());
         }
 
-        // Only one tunnel may be connected at a time: a second full tunnel fights
-        // the first for the default route and the DNS. Refuse, and name the tunnel
-        // to disconnect first.
         var listed = await ListTunnelsAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
         if (listed.TryGetValue(out var rows))
         {
@@ -772,8 +667,6 @@ public sealed class TunnelService
             }
         }
 
-        // NetworkManager is the machine's engine: the profile file is imported as
-        // the operator's own connection and activated, without root.
         var ensured = await EnsureNetworkManagerAsync(name, cancellationToken).ConfigureAwait(false);
         if (!ensured.IsSuccess)
         {
@@ -786,10 +679,6 @@ public sealed class TunnelService
             .ConfigureAwait(false);
     }
 
-    /// <summary>Takes a tunnel down through NetworkManager.</summary>
-    /// <param name="name">The tunnel name.</param>
-    /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns>The tunnel name, or a failure.</returns>
     public async Task<Result<string>> StopAsync(string name, CancellationToken cancellationToken = default)
     {
         if (_readOnly)
@@ -805,7 +694,6 @@ public sealed class TunnelService
         var found = await TryFindNetworkManagerConnectionAsync(name, cancellationToken).ConfigureAwait(false);
         if (!found.IsSuccess)
         {
-            // A failed listing must not be reported as "already disconnected".
             return Result<string>.Failure(found.Error);
         }
 
@@ -816,12 +704,9 @@ public sealed class TunnelService
         var hasFile = hasFileResult.TryGetValue(out var fileExists) && fileExists;
         if (connection is null && !hasFile)
         {
-            // A name that never existed is a failure, not an already-down tunnel.
             return Result<string>.Failure(WireGuardErrors.ConfigNotFound(name));
         }
 
-        // A disconnect on a tunnel that is already down is a no-op, not an
-        // nmcli error: the operator asked for a state, not for a transition.
         var down = connection is null || !connection.IsActive
             ? Result<string>.Success(connectionId)
             : await _networkManager.DeactivateAsync(connectionId, cancellationToken).ConfigureAwait(false);
@@ -830,8 +715,6 @@ public sealed class TunnelService
             connection is not null &&
             hasFile)
         {
-            // A manual disconnect is authoritative: NetworkManager must not bring
-            // the profile back until the operator connects again.
             _ = await _networkManager
                 .SetAutoConnectAsync(connectionId, autoConnect: false, priority: 0, cancellationToken)
                 .ConfigureAwait(false);
@@ -840,27 +723,88 @@ public sealed class TunnelService
         return down;
     }
 
-    /// <summary>Gets the stored policy for a tunnel, or the default when none is saved.</summary>
-    /// <param name="name">The tunnel name.</param>
-    /// <returns>The policy.</returns>
+    public bool IsImported(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        var exists = _store.Exists(name);
+        if (!exists.TryGetValue(out var hasFile) || !hasFile)
+        {
+            return false;
+        }
+
+        return !IsCreated(KnownTunnels().GetValueOrDefault(name));
+    }
+
+    private static bool IsCreated(TunnelStateEntry? entry) =>
+        entry is not null && string.Equals(entry.Source, "created", StringComparison.Ordinal);
+
+    private static CoreError ImportedProfileImmutable(string name) =>
+        WireGuardErrors.Configuration(
+            WireGuardErrorCodes.ProfileImportedImmutable,
+            $"'{name}' was imported, so its configuration is read-only; fix the file and import it again.");
+
     public TunnelPolicy GetPolicy(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
         var entry = KnownTunnels().GetValueOrDefault(name);
-        return entry is null
-            ? TunnelPolicy.Default
+        if (entry is null)
+        {
+            return new TunnelPolicy(AutoReconnect: true, DeriveDnsMode(name), []);
+        }
+
+        return !IsCreated(entry) && HasConfiguration(name)
+            ? new TunnelPolicy(entry.AutoReconnect, DeriveDnsMode(name), [])
             : new TunnelPolicy(entry.AutoReconnect, entry.DnsMode, entry.DnsSearchDomains);
     }
 
-    /// <summary>
-    /// Stores the auto-reconnect and DNS policy and applies it to an owned
-    /// NetworkManager connection when one exists.
-    /// </summary>
-    /// <param name="name">The tunnel name.</param>
-    /// <param name="policy">The policy to store.</param>
-    /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns>The stored policy, or a failure.</returns>
+    private bool HasConfiguration(string name)
+    {
+        var exists = _store.Exists(name);
+        return exists.TryGetValue(out var present) && present;
+    }
+
+    public TunnelPolicy GetPolicy(string name, TunnelConfiguration configuration)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        var entry = KnownTunnels().GetValueOrDefault(name);
+        if (entry is null)
+        {
+            return new TunnelPolicy(AutoReconnect: true, PolicyDefaults.DnsMode(configuration), []);
+        }
+
+        return !IsCreated(entry)
+            ? new TunnelPolicy(entry.AutoReconnect, PolicyDefaults.DnsMode(configuration), [])
+            : new TunnelPolicy(entry.AutoReconnect, entry.DnsMode, entry.DnsSearchDomains);
+    }
+
+    public Result<TunnelRoutingMode> RoutingMode(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        var read = _store.Read(name);
+        if (!read.TryGetValue(out var text))
+        {
+            return Result<TunnelRoutingMode>.Failure(read.Error);
+        }
+
+        var parsed = WireGuardConfigParser.Parse(name, text);
+        return parsed.TryGetValue(out var configuration)
+            ? Result<TunnelRoutingMode>.Success(RoutingModeConvergence.Detect(configuration))
+            : Result<TunnelRoutingMode>.Failure(parsed.Error);
+    }
+
+    private NetworkManagerDnsMode DeriveDnsMode(string name)
+    {
+        var read = _store.Read(name);
+        return read.TryGetValue(out var text) && WireGuardConfigParser.Parse(name, text).TryGetValue(out var configuration)
+            ? PolicyDefaults.DnsMode(configuration)
+            : NetworkManagerDnsMode.Profile;
+    }
+
     public async Task<Result<TunnelPolicy>> SetPolicyAsync(
         string name,
         TunnelPolicy policy,
@@ -900,9 +844,6 @@ public sealed class TunnelService
 
         if (policy.DnsMode == NetworkManagerDnsMode.Split && policy.SearchDomains.Count == 0)
         {
-            // With no routing domain, the link still carries ignore-auto-dns and a
-            // preferred priority: NetworkManager would send every name to the
-            // profile DNS, which is the opposite of Split.
             return Result<TunnelPolicy>.Failure(WireGuardErrors.Validation(
                 WireGuardErrorCodes.DnsInvalid,
                 "Split DNS needs at least one routing domain; list the domains first."));
@@ -913,6 +854,14 @@ public sealed class TunnelService
         if ((!hasFile.IsSuccess || !hasFile.Value) && connection is null)
         {
             return Result<TunnelPolicy>.Failure(WireGuardErrors.ConfigNotFound(name));
+        }
+
+        if (IsImported(name)
+            && (policy.DnsMode != DeriveDnsMode(name) || policy.SearchDomains.Count > 0))
+        {
+            return Result<TunnelPolicy>.Failure(WireGuardErrors.Configuration(
+                WireGuardErrorCodes.ProfileImportedImmutable,
+                $"'{name}' was imported, so its DNS mode follows the configuration; fix the file and import it again."));
         }
 
         if (_stateStore is null)
@@ -988,14 +937,6 @@ public sealed class TunnelService
         }
 
         var policy = GetPolicy(name);
-        var auto = await _networkManager
-            .SetAutoConnectAsync(connectionId, policy.AutoReconnect, priority: 0, cancellationToken)
-            .ConfigureAwait(false);
-        if (!auto.IsSuccess)
-        {
-            return auto;
-        }
-
         var includeIpv6 = configuration.Interface.Addresses
             .Select(address => address.Split('/', 2)[0])
             .Any(address => IPAddress.TryParse(address, out var parsed) &&
@@ -1015,33 +956,25 @@ public sealed class TunnelService
             return applied;
         }
 
+        var auto = await _networkManager
+            .SetAutoConnectAsync(connectionId, policy.AutoReconnect, priority: 0, cancellationToken)
+            .ConfigureAwait(false);
+        if (!auto.IsSuccess)
+        {
+            return auto;
+        }
+
         if (!reapplyWhenActive)
         {
-            // The connect path applies the policy to the profile and then activates
-            // it, so the settings take effect at activation. Reapplying here races
-            // the autoconnect that may already have brought the new profile up, and
-            // nmcli refuses the reapply with "Can't reapply changes to
-            // 'connection.permissions' setting" while the tunnel is up.
             return applied;
         }
 
-        // An explicit policy change on a live connection must hold at once:
-        // `nmcli connection modify` updated the stored profile only, so reapply
-        // the IP configuration of the active device.
         var connection = await FindNetworkManagerConnectionAsync(connectionId, cancellationToken).ConfigureAwait(false);
         return connection is { IsActive: true }
             ? await _networkManager.ReapplyAsync(connection.InterfaceName, cancellationToken).ConfigureAwait(false)
             : applied;
     }
 
-    /// <summary>
-    /// Reads where a tunnel's link resolves names. It is a read-only probe: it
-    /// reports the routing domains the link carries, so an uncontained link is
-    /// visible instead of assumed safe.
-    /// </summary>
-    /// <param name="name">The tunnel name.</param>
-    /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns>The resolver state, or a failure when it cannot be read.</returns>
     public Task<Result<DnsState>> DescribeDnsAsync(string name, CancellationToken cancellationToken = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -1051,13 +984,6 @@ public sealed class TunnelService
             : _dnsStateReader.ReadAsync(ResolveInterfaceName(name), cancellationToken);
     }
 
-    /// <summary>
-    /// Describes a profile's IPv6 against the host. It is read-only: it reports a
-    /// partial IPv6 and a host without a global IPv6 address, so the connect path can
-    /// avoid a half-configured tunnel.
-    /// </summary>
-    /// <param name="name">The tunnel name.</param>
-    /// <returns>The description, or a failure.</returns>
     public Result<Ipv6Description> DescribeIpv6(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
@@ -1078,8 +1004,6 @@ public sealed class TunnelService
         return Result<Ipv6Description>.Success(new Ipv6Description(Ipv6Profile.Classify(configuration), hostHasIpv6));
     }
 
-    // Renders the stored configuration to a temporary file and hands it to
-    // NetworkManager, which imports it as the operator's own connection.
     private async Task<Result<string>> EnsureNetworkManagerAsync(string name, CancellationToken cancellationToken)
     {
         if (_networkManagerOwner is null)
@@ -1090,8 +1014,6 @@ public sealed class TunnelService
         var exists = _store.Exists(name);
         if (!exists.TryGetValue(out var hasFile) || !hasFile)
         {
-            // A connection this application did not create: NetworkManager already
-            // holds it, so there is nothing to import, only to activate.
             return Result<string>.Success(name);
         }
 
@@ -1101,9 +1023,6 @@ public sealed class TunnelService
             return Result<string>.Failure(read.Error);
         }
 
-        // A stored profile is untrusted input: it may have been edited outside the
-        // product. Refuse before NetworkManager sees it, rather than passing a raw
-        // text that could carry hooks or an unsupported key.
         var parsed = WireGuardConfigParser.Parse(name, text);
         if (!parsed.TryGetValue(out var configuration))
         {
@@ -1118,9 +1037,6 @@ public sealed class TunnelService
             return Result<string>.Failure(validated.Error);
         }
 
-        // NetworkManager does not execute wg-quick hooks. The stored profile keeps
-        // them, but the copy handed to NetworkManager never carries a command the
-        // product cannot honour.
         var importConfiguration = validConfiguration with
         {
             Interface = validConfiguration.Interface with
@@ -1132,10 +1048,6 @@ public sealed class TunnelService
             },
         };
 
-        // `nmcli connection import` requires the file stem to be a valid interface
-        // name, so the profile is written as <name>.conf inside a unique directory.
-        // The import directory is supplied by the application (owner-only); the
-        // per-import child is forced owner-only as well.
         Directory.CreateDirectory(_importDirectory);
         var directory = Path.Combine(_importDirectory, string.Concat("import-", Guid.NewGuid().ToString("N")));
         Directory.CreateDirectory(directory);
@@ -1165,14 +1077,10 @@ public sealed class TunnelService
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {
-                // A leftover temporary directory is harmless.
             }
         }
     }
 
-    // NetworkManager imports the rendered profile. A partial IPv6, or a complete one
-    // on a host without a global IPv6 address, would be half-configured; import a
-    // consistent IPv4-only copy and leave the stored profile untouched.
     private string PrepareImportText(TunnelConfiguration configuration)
     {
         var completeness = Ipv6Profile.Classify(configuration);
@@ -1189,13 +1097,6 @@ public sealed class TunnelService
         return WireGuardConfigWriter.Write(Ipv6Profile.StripIpv6(configuration));
     }
 
-    /// <summary>
-    /// Reads a configuration file from another location and stores it as a
-    /// tunnel after parsing and validating it.
-    /// </summary>
-    /// <param name="name">The tunnel name to store it under.</param>
-    /// <param name="sourcePath">The file to read.</param>
-    /// <returns>The stored path, or a failure.</returns>
     public Result<string> Import(string name, string sourcePath)
     {
         if (_readOnly)
@@ -1256,14 +1157,28 @@ public sealed class TunnelService
         return written;
     }
 
-    /// <summary>
-    /// Writes a stored configuration to another location. The exported text is
-    /// the configuration itself, which necessarily contains the private key;
-    /// it is written to the file and never rendered.
-    /// </summary>
-    /// <param name="name">The tunnel name.</param>
-    /// <param name="destinationPath">The file to write.</param>
-    /// <returns>The written path, or a failure.</returns>
+    public Result<string> RemoveSourceFile(string sourcePath)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
+
+        if (_readOnly)
+        {
+            return Result<string>.Failure(WireGuardErrors.ReadOnly(nameof(RemoveSourceFile)));
+        }
+
+        var exists = _store.FileExists(sourcePath);
+        if (!exists.TryGetValue(out var present))
+        {
+            return Result<string>.Failure(exists.Error);
+        }
+
+        return present
+            ? _store.RemoveFile(sourcePath)
+            : Result<string>.Failure(WireGuardErrors.Configuration(
+                WireGuardErrorCodes.ConfigNotFound,
+                "The imported file is no longer there."));
+    }
+
     public Result<string> Export(string name, string destinationPath)
     {
         var read = _store.Read(name);
@@ -1286,22 +1201,12 @@ public sealed class TunnelService
             : Result<string>.Failure(WireGuardErrors.Configuration(WireGuardErrorCodes.ExportFailed, write.Error.Message));
     }
 
-    /// <summary>Generates a private key with the WireGuard tool.</summary>
-    /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns>The key, or a failure.</returns>
     public Task<Result<SecretKey>> GeneratePrivateKeyAsync(CancellationToken cancellationToken = default) =>
         _runtime.GeneratePrivateKeyAsync(cancellationToken);
 
-    /// <summary>Generates a preshared key with the WireGuard tool.</summary>
-    /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns>The key, or a failure.</returns>
     public Task<Result<SecretKey>> GeneratePresharedKeyAsync(CancellationToken cancellationToken = default) =>
         _runtime.GeneratePresharedKeyAsync(cancellationToken);
 
-    /// <summary>Derives a public key from a private key.</summary>
-    /// <param name="privateKey">The private key.</param>
-    /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns>The public key, or a failure.</returns>
     public Task<Result<string>> DerivePublicKeyAsync(SecretKey privateKey, CancellationToken cancellationToken = default) =>
         _runtime.DerivePublicKeyAsync(privateKey, cancellationToken);
 }

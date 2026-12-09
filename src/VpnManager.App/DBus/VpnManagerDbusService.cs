@@ -10,11 +10,6 @@ using ProductOperationJournal = VpnManager.Core.State.IOperationJournal;
 
 namespace VpnManager.App.DBus;
 
-/// <summary>
-/// The user-session D-Bus surface for enterprise orchestration. It exposes the
-/// same headless operations as the CLI; it never runs on the system bus and never
-/// requests privilege.
-/// </summary>
 internal sealed class VpnManagerDbusService : IPathMethodHandler, IAsyncDisposable
 {
     internal const string ServiceName = "com.bit-crafts.VpnManager";
@@ -58,22 +53,12 @@ internal sealed class VpnManagerDbusService : IPathMethodHandler, IAsyncDisposab
         _cli = new CliRunner(service, configDirectory, logger: logger, journal: journal);
     }
 
-    /// <inheritdoc />
     public string Path => ObjectPath;
 
-    /// <inheritdoc />
     public bool HandlesChildPaths => false;
 
-    /// <summary>
-    /// Gets a task that completes when the session bus connection ends, so the
-    /// process exits with the session instead of lingering without a bus.
-    /// </summary>
     public Task<Exception?> Disconnected => _disconnected ?? Task.FromResult<Exception?>(null);
 
-    /// <summary>Connects to the session bus and tries to own the well-known name.</summary>
-    /// <param name="cancellationToken">Cancels the connection.</param>
-    /// <returns><see langword="true"/> when this process owns the name; a second
-    /// instance must exit instead of serving requests nobody will route to it.</returns>
     public async Task<bool> TryStartAsync(CancellationToken cancellationToken)
     {
         var address = DBusAddress.Session ?? throw new InvalidOperationException("No session D-Bus address is configured.");
@@ -91,12 +76,9 @@ internal sealed class VpnManagerDbusService : IPathMethodHandler, IAsyncDisposab
         return true;
     }
 
-    /// <summary>Waits until the cancellation token is cancelled.</summary>
-    /// <param name="cancellationToken">The service lifetime.</param>
     public static Task RunAsync(CancellationToken cancellationToken) =>
         Task.Delay(Timeout.InfiniteTimeSpan, cancellationToken);
 
-    /// <inheritdoc />
     public async ValueTask HandleMethodAsync(MethodContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
@@ -107,13 +89,9 @@ internal sealed class VpnManagerDbusService : IPathMethodHandler, IAsyncDisposab
         }
         catch (OperationCanceledException)
         {
-            // The caller cancelled or went away; there is nobody to answer.
         }
         catch (Exception exception)
         {
-            // A body that does not match the signature, or any unexpected
-            // failure, must answer with an error instead of tearing the session
-            // service down: one bad call would otherwise stop every client.
             var member = context.Request.MemberAsString?.ToLowerInvariant() ?? "unknown";
             _logger?.Log(
                 LogLevel.Error,
@@ -212,7 +190,7 @@ internal sealed class VpnManagerDbusService : IPathMethodHandler, IAsyncDisposab
             return;
         }
 
-        _logger?.Log(LogLevel.Warning, $"dbus.{operation} failed: {result.Error.Code}");
+        _logger?.Log(LogLevel.Warning, $"dbus.{operation} failed: {result.Error.Code}: {result.Error.Message}");
         _journal?.Record($"dbus.{operation}", $"failed: {result.Error.Code}");
         context.ReplyError(ErrorName, result.Error.Message);
     }
@@ -225,7 +203,6 @@ internal sealed class VpnManagerDbusService : IPathMethodHandler, IAsyncDisposab
         }
         catch (Exception)
         {
-            // The connection is already unusable; there is nothing left to answer.
         }
     }
 
@@ -236,7 +213,6 @@ internal sealed class VpnManagerDbusService : IPathMethodHandler, IAsyncDisposab
         context.Reply(writer.CreateMessage());
     }
 
-    /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
         if (_connection is { } connection)

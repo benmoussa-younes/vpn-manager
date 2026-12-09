@@ -4,10 +4,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The configuration store over the injectable file seam: every outcome,
-/// including the permission refusal of a root-only directory, is a value.
-/// </summary>
 public sealed class FileSystemWireGuardConfigStoreTests
 {
     private const string Directory = "/etc/wireguard";
@@ -231,10 +227,6 @@ public sealed class FileSystemWireGuardConfigStoreTests
     }
 }
 
-/// <summary>
-/// The real file-system adapter, against a disposable directory so nothing
-/// outside the repository is written.
-/// </summary>
 public sealed class SystemConfigFileSystemTests
 {
     [Fact]
@@ -335,7 +327,6 @@ public sealed class SystemConfigFileSystemTests
     }
 }
 
-/// <summary>A directory under the temporary path that removes itself.</summary>
 internal sealed class TemporaryDirectory : IDisposable
 {
     internal TemporaryDirectory()
@@ -357,7 +348,6 @@ internal sealed class TemporaryDirectory : IDisposable
         }
         catch (IOException)
         {
-            // Cleanup is best effort; the directory is inside the temp path.
         }
     }
 }

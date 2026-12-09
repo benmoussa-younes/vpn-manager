@@ -10,10 +10,6 @@ using VpnManager.Core.Services;
 
 namespace VpnManager.App.Tests;
 
-/// <summary>
-/// Real session-bus integration: run it under <c>dbus-run-session</c>. Without a
-/// bus the case is skipped, because the product service is a session service.
-/// </summary>
 public sealed class DbusIntegrationTests
 {
     [Fact]
@@ -118,8 +114,6 @@ public sealed class DbusIntegrationTests
         using var lifetime = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         Assert.True(await dbus.TryStartAsync(lifetime.Token));
 
-        // Connect takes a string; an int32 body must be an error reply, not an
-        // exception that takes the session service down.
         var malformed = await RunRawAsync("int32:42");
 
         Assert.NotEqual(0, malformed.ExitCode);
@@ -242,8 +236,6 @@ public sealed class DbusIntegrationTests
 
         await EmitAsync("QueryEndSession", "0");
 
-        // gnome-session waits for this answer: without it a logout or a shutdown
-        // hangs until the timeout.
         await WaitUntilAsync(() => watcher.IsEnding, TimeSpan.FromSeconds(5));
         Assert.True(watcher.IsEnding, string.Join(",", manager.Received));
         Assert.True(await manager.Answer.WaitAsync(TimeSpan.FromSeconds(5)), string.Join(",", manager.Received));
@@ -308,11 +300,6 @@ public sealed class DbusIntegrationTests
         await closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
     }
 
-    /// <summary>
-    /// A minimal session manager on the session bus: it owns the well-known name,
-    /// answers <c>RegisterClient</c> with a client object path, records the
-    /// <c>EndSessionResponse</c>, and emits the signals gnome-session would send.
-    /// </summary>
     private sealed class FakeSessionManager : IPathMethodHandler, IDisposable
     {
         internal const string ServiceName = "org.example.VpnManagerSessionTest";
@@ -349,13 +336,10 @@ public sealed class DbusIntegrationTests
             return manager;
         }
 
-        /// <inheritdoc />
         public string Path => ManagerPath;
 
-        /// <inheritdoc />
         public bool HandlesChildPaths => true;
 
-        /// <inheritdoc />
         public ValueTask HandleMethodAsync(MethodContext context)
         {
             Received.Add(context.Request.MemberAsString ?? "?");
@@ -386,7 +370,6 @@ public sealed class DbusIntegrationTests
             }
         }
 
-        /// <inheritdoc />
         public void Dispose() => _connection.Dispose();
     }
 
@@ -408,10 +391,6 @@ public sealed class DbusIntegrationTests
         Assert.Equal("'wg0' went down.", call.Body);
     }
 
-    /// <summary>
-    /// A minimal notification daemon: it owns the name, records the summary and
-    /// the body, and answers with an id.
-    /// </summary>
     private sealed class FakeNotifications : IPathMethodHandler, IDisposable
     {
         internal const string ServiceName = "org.example.VpnManagerNotificationsTest";
@@ -436,13 +415,10 @@ public sealed class DbusIntegrationTests
             return daemon;
         }
 
-        /// <inheritdoc />
         public string Path => ObjectPath;
 
-        /// <inheritdoc />
         public bool HandlesChildPaths => false;
 
-        /// <inheritdoc />
         public ValueTask HandleMethodAsync(MethodContext context)
         {
             if (context.Request.MemberAsString != "Notify")
@@ -465,7 +441,6 @@ public sealed class DbusIntegrationTests
             return ValueTask.CompletedTask;
         }
 
-        /// <inheritdoc />
         public void Dispose() => _connection.Dispose();
     }
 

@@ -1,7 +1,5 @@
-# SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@pm.me>
+# SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
-# gate-aot — publish the app and the helper, run their self-tests and check the
-# x86-64-v3 ILC response files.
 
 import "./repo.scs" as repo
 
@@ -21,7 +19,7 @@ function publish(base: path, label: string, project: string, output: string, exe
             return ["{label}: cannot clean {output}: {failure.kind}"]
         }
     }
-    match process.run(process.request("dotnet", ["publish", project, "-c", "Release", "-r", "linux-x64", "-m:1", "-o", output]).with_working_directory(base).with_environment(repo.tool_environment())) {
+    match process.run(process.request("dotnet", ["publish", project, "-c", "Release", "-r", "linux-x64", "-m:1", "-p:DebugType=none", "-o", output]).with_working_directory(base).with_environment(repo.tool_environment())) {
         ok(completed) => {
             let mutable ilc = 0
             for line in completed.standard_output.split("\n") {

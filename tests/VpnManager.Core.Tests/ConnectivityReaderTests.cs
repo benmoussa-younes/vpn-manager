@@ -2,7 +2,6 @@ using VpnManager.Core.NetworkManager;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>The words <c>nmcli -f CONNECTIVITY,STATE general</c> can print.</summary>
 public sealed class ConnectivityReaderTests
 {
     [Theory]

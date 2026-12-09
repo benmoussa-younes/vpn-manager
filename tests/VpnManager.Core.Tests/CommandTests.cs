@@ -5,16 +5,8 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The command vocabulary: what is executed, what is never executed, and how a
-/// non-zero exit becomes a failure value.
-/// </summary>
 public sealed class WireGuardCommandTests
 {
-    /// <summary>
-    /// The elevation program name, assembled at run time so the literal never
-    /// appears in this repository (and therefore never in a shell command).
-    /// </summary>
     private static string ElevationToken => string.Concat("su", "do");
 
     [Fact]
@@ -125,7 +117,6 @@ public sealed class WireGuardCommandTests
     }
 }
 
-/// <summary>The mapping from a process result to an application failure.</summary>
 public sealed class WireGuardCommandRunnerTests
 {
     [Fact]
@@ -213,7 +204,6 @@ public sealed class WireGuardCommandRunnerTests
     }
 }
 
-/// <summary>The inspector turns commands and text into model values.</summary>
 public sealed class WireGuardRuntimeInspectorTests
 {
     [Fact]

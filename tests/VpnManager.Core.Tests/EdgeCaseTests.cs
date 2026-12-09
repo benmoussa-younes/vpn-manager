@@ -7,10 +7,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The configuration keys and malformed shapes that the main-path tests do not
-/// reach: the remaining wg-quick keys and the refusal branches of the parsers.
-/// </summary>
 public sealed class ConfigurationEdgeCaseTests
 {
     [Fact]
@@ -279,7 +275,6 @@ public sealed class ConfigurationEdgeCaseTests
     }
 }
 
-/// <summary>The refusal branches of the <c>wg show</c> text parser.</summary>
 public sealed class ShowParserEdgeCaseTests
 {
     [Theory]
@@ -333,7 +328,6 @@ public sealed class ShowParserEdgeCaseTests
     }
 }
 
-/// <summary>The inspector paths where the command or the text does not match.</summary>
 public sealed class RuntimeInspectorEdgeCaseTests
 {
     [Fact]

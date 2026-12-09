@@ -4,10 +4,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// A read-only session is refused at the service, not only in the view, so no
-/// caller can change a tunnel when the operator asked for a read-only run.
-/// </summary>
 public sealed class ReadOnlyServiceTests
 {
     [Fact]

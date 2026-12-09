@@ -44,10 +44,8 @@ internal sealed class FakeConfigStore : IWireGuardConfigStore
 
     internal List<(string Name, string Content)> Writes { get; } = [];
 
-    /// <summary>When set, the profile listing fails with this error.</summary>
     internal CoreError? ListError { get; set; }
 
-    /// <summary>When set, the profile listing throws instead of returning a result.</summary>
     internal bool ThrowOnList { get; set; }
 
     public string GetConfigPath(string tunnelName) => Path.Combine(ConfigDirectory, string.Concat(tunnelName, ".conf"));
@@ -93,6 +91,12 @@ internal sealed class FakeConfigStore : IWireGuardConfigStore
         File.WriteAllText(path, configText);
         return Result<string>.Success(path);
     }
+
+    public Result<string> RemoveFile(string path)
+    {
+        File.Delete(path);
+        return Result<string>.Success(path);
+    }
 }
 
 internal sealed class FakeRuntimeInspector : IWireGuardRuntimeInspector
@@ -101,7 +105,6 @@ internal sealed class FakeRuntimeInspector : IWireGuardRuntimeInspector
 
     internal Dictionary<string, WireGuardInterface> Interfaces { get; } = new(StringComparer.Ordinal);
 
-    /// <summary>When set, the interface listing fails with this error.</summary>
     internal CoreError? NamesError { get; set; }
 
     public Task<Result<IReadOnlyList<string>>> ListInterfaceNamesAsync(CancellationToken cancellationToken = default) =>
@@ -133,6 +136,18 @@ internal sealed class FakeStateStore : IApplicationStateStore
 
     internal int Saves { get; private set; }
 
+    internal void SeedCreated(string name)
+    {
+        State = State with
+        {
+            Tunnels =
+            [
+                .. State.Tunnels,
+                new TunnelStateEntry { Name = name, Scope = TunnelScope.User, Source = "created" },
+            ],
+        };
+    }
+
     public Result<ApplicationState> Load() => Result<ApplicationState>.Success(State);
 
     public Result<string> Save(ApplicationState state)
@@ -142,9 +157,6 @@ internal sealed class FakeStateStore : IApplicationStateStore
         return Result<string>.Success("/tmp/vpn-manager-tests/state.json");
     }
 
-    public Result<string> Export(string path) => Result<string>.Success(path);
-
-    public Result<ApplicationState> LoadFrom(string path) => Result<ApplicationState>.Success(State);
 }
 
 internal sealed class FakeNetworkManager : INetworkManagerConnections
@@ -275,9 +287,15 @@ internal sealed class FakeNotifications : INotificationService
 
     internal List<(string Message, MessageSeverity Severity)> Banners { get; } = [];
 
+    public NotificationOptions Options { get; set; } = NotificationOptions.Default;
+
     public void Toast(string message, MessageSeverity severity = MessageSeverity.Information) => Toasts.Add((message, severity));
 
-    public void Banner(string message, MessageSeverity severity = MessageSeverity.Error) => Banners.Add((message, severity));
+    public void Banner(string message, MessageSeverity severity = MessageSeverity.Error)
+    {
+        Banners.Clear();
+        Banners.Add((message, severity));
+    }
 
     public void DismissBanner() => Banners.Clear();
 }
@@ -310,8 +328,15 @@ internal sealed class FakeDialogs : IDialogService
 
 internal sealed class FakePrompts : IPromptService
 {
-    public ValueTask<string?> PromptAsync(PromptRequest request, CancellationToken cancellationToken = default) =>
-        ValueTask.FromResult<string?>(request.Value);
+    internal Queue<string?> Answers { get; } = new();
+
+    internal int Prompts { get; private set; }
+
+    public ValueTask<string?> PromptAsync(PromptRequest request, CancellationToken cancellationToken = default)
+    {
+        Prompts++;
+        return ValueTask.FromResult(Answers.Count > 0 ? Answers.Dequeue() : request.Value);
+    }
 }
 
 internal sealed class FakeFiles : IFilePicker, IFolderPicker
@@ -373,7 +398,6 @@ internal sealed class FakeNavigation : INavigationHost
 
 internal sealed class FakeTray : ITrayService
 {
-    // The product has no tray; the host contract still requires the member.
     public void Show(string toolTip, CommandSet menu)
     {
     }

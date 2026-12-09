@@ -1,6 +1,5 @@
-# SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@pm.me>
+# SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
-# repo — root, file access and the literal-program command helpers.
 
 public function root_from(script: path) -> path {
     return script.parent().parent().parent().parent()

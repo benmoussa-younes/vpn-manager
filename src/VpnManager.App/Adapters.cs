@@ -4,7 +4,6 @@ using CoreJournal = Core.Diagnostics.IOperationJournal;
 
 namespace VpnManager.App;
 
-/// <summary>Projects the Core operation journal onto the product's journal seam.</summary>
 internal sealed class CoreOperationJournalAdapter : IOperationJournal
 {
     private readonly CoreJournal _inner;
@@ -15,7 +14,6 @@ internal sealed class CoreOperationJournalAdapter : IOperationJournal
         _inner = inner;
     }
 
-    /// <inheritdoc />
     public Result<string> Record(string operation, string message)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(operation);

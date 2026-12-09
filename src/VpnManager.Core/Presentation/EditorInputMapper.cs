@@ -4,30 +4,11 @@ using VpnManager.Core.Validation;
 
 namespace VpnManager.Core.Presentation;
 
-/// <summary>
-/// Turns the editor's text fields into a validated
-/// <see cref="TunnelConfiguration"/>. Parsing a field is presentation-adjacent
-/// policy (what does an empty box mean?), so it lives here rather than in the
-/// view, and it is unit-tested without a view.
-/// </summary>
 public static class EditorInputMapper
 {
     public static Result<TunnelConfiguration> ToConfiguration(EditorInput input, SecretKey privateKey) =>
         ToConfiguration(input, privateKey, []);
 
-    /// <summary>
-    /// Builds and validates a configuration from editor text, using the key the
-    /// presenter holds when the operator did not type a new one.
-    /// </summary>
-    /// <param name="input">The editor text.</param>
-    /// <param name="privateKey">The key the presenter holds, always non-null; it may be empty.</param>
-    /// <param name="resolvedPresharedKeys">
-    /// One entry per peer: the preshared key the presenter already holds for that
-    /// row, used when the operator left the field blank. It is passed by value
-    /// rather than read back out of the view, so a loaded secret is never
-    /// rendered and then re-parsed.
-    /// </param>
-    /// <returns>The validated configuration, or a failure.</returns>
     public static Result<TunnelConfiguration> ToConfiguration(
         EditorInput input,
         SecretKey privateKey,
@@ -96,9 +77,6 @@ public static class EditorInputMapper
         return TunnelValidator.Validate(configuration);
     }
 
-    /// <summary>Splits editor text into values on newlines and commas.</summary>
-    /// <param name="text">The editor text.</param>
-    /// <returns>The non-empty, trimmed values.</returns>
     public static string[] SplitList(string? text)
     {
         if (string.IsNullOrWhiteSpace(text))

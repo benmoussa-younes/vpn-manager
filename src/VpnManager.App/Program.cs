@@ -11,26 +11,16 @@ using VpnManager.App.Privileges;
 
 namespace VpnManager.App;
 
-/// <summary>
-/// Entry point. The display-free paths are handled before Avalonia is configured,
-/// so the published binary can run on a machine with no display.
-/// </summary>
 internal static class Program
 {
-    /// <summary>The application id: the base name of the desktop entry. It is the
-    /// X11 window class and the shell's <c>ApplicationId</c>.</summary>
     internal const string ApplicationId = "vpn-manager";
 
-    /// <summary>The vendor path component of the XDG application directories.</summary>
     internal const string Vendor = "benmoussa";
 
-    /// <summary>The application path component of the XDG application directories.</summary>
     internal const string Application = "vpn-manager";
 
-    /// <summary>The version reported by <c>--version</c>, read from the assembly.</summary>
     public static string Version { get; } = ReadVersion();
 
-    /// <summary>The host of the running GUI, or <see langword="null"/> before it starts.</summary>
     internal static CoreHost? Host { get; private set; }
 
     private static string ReadVersion()
@@ -39,7 +29,6 @@ internal static class Program
         return version is null ? "0.0.0" : $"{version.Major}.{version.Minor}.{version.Build}";
     }
 
-    /// <summary>Runs the application, a display-free command, or the usage text.</summary>
     [STAThread]
     public static int Main(string[] args)
     {
@@ -59,15 +48,12 @@ internal static class Program
         if (args.Contains("--version", StringComparer.Ordinal))
         {
             Console.WriteLine($"VPN Manager {Version}");
-            Console.WriteLine("Copyright (C) 2026 Younes BENMOUSSA <younes.benmoussa@pm.me>");
+            Console.WriteLine("Copyright (C) 2026 Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>");
             Console.WriteLine("License GPL-3.0-or-later: GNU GPL v3 or later <https://www.gnu.org/licenses/gpl-3.0.html>.");
             Console.WriteLine("This is free software: you may change and redistribute it. There is NO WARRANTY.");
             return 0;
         }
 
-        // Linux sets XDG_RUNTIME_DIR in a PAM session, not in every launch context.
-        // Without it the single-instance socket would fall back to the sticky /tmp,
-        // where another local account could pre-create the name.
         EnsureRuntimeDirectory();
 
         if (DiagnosticsCommand.IsRequested(args))
@@ -99,7 +85,6 @@ internal static class Program
         {
             if (!host.TryStart())
             {
-                // Another instance is running and has been asked to surface.
                 return 0;
             }
 
@@ -114,12 +99,6 @@ internal static class Program
         return 0;
     }
 
-    /// <summary>
-    /// Returns the runtime directory the host should use, creating an owner-only
-    /// one under the state home when the environment has none. Linux sets
-    /// <c>XDG_RUNTIME_DIR</c> in a PAM session, not in every launch context.
-    /// </summary>
-    /// <returns>The runtime directory, or <see langword="null"/> when neither source is usable.</returns>
     internal static string? EnsureRuntimeDirectory()
     {
         if (Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR") is { Length: > 0 } existing)
@@ -148,10 +127,6 @@ internal static class Program
         return directory;
     }
 
-    /// <summary>Resolves the profile directory from the launch options.</summary>
-    /// <param name="host">The host that owns the default paths.</param>
-    /// <param name="arguments">The raw process arguments.</param>
-    /// <returns>The absolute profile directory.</returns>
     internal static string ResolveConfigDirectory(CoreHost host, string[] arguments)
     {
         ArgumentNullException.ThrowIfNull(host);
@@ -161,20 +136,11 @@ internal static class Program
         return string.IsNullOrWhiteSpace(value) ? host.Paths.ConfigDirectory : Path.GetFullPath(value);
     }
 
-    /// <summary>Starts the desktop lifetime; a test replaces it to check the entrypoint headlessly.</summary>
     internal static Action<AppBuilder, string[]> StartDesktopLifetime { get; set; } =
         static (builder, arguments) => builder.StartWithClassicDesktopLifetime(arguments);
 
-    /// <summary>
-    /// The Wayland window identity. It must equal the desktop entry's base name,
-    /// or the GNOME shell cannot match the window to its icon and name and shows
-    /// "Unknown" in the dash and the Alt+Tab switcher.
-    /// </summary>
-    /// <returns>The Wayland platform options.</returns>
     internal static WaylandPlatformOptions WaylandOptions() => new() { AppId = ApplicationId };
 
-    /// <summary>Avalonia configuration; also used by the visual designer.</summary>
-    /// <returns>The application builder.</returns>
     public static AppBuilder BuildAvaloniaApp() =>
         CoreAppBuilder.Configure<App>(ApplicationId)
             .With(WaylandOptions())
@@ -245,8 +211,6 @@ internal static class Program
             var idle = VpnManagerDbusService.RunAsync(stopping.Token);
             if (await Task.WhenAny(idle, service.Disconnected).ConfigureAwait(false) != idle)
             {
-                // The session bus ended: exit with it instead of lingering without
-                // a bus, which is what a logout would otherwise leave behind.
                 Console.Error.WriteLine("vpn-manager: the session bus closed; stopping.");
                 return 0;
             }

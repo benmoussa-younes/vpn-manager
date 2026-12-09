@@ -13,14 +13,22 @@ action goes through the fixed polkit helper.
 
 - Shows a persistent sidebar of the profiles under
   `~/.config/benmoussa/vpn-manager` (or the `--config-dir` value) and the
-  WireGuard connections NetworkManager owns; selecting one opens its editable
-  pane to the right. There is no separate detail page and no toolbar.
-- Imports a `.conf` file, a pasted profile, or a full configuration text; exports
-  a profile. A profile is written owner-only and parsed before it is stored.
-- Connects and disconnects through `nmcli`, as the operator, one tunnel at a time.
-- Shows each tunnel's state and live rate in the sidebar; the selected tunnel's
-  pane holds its editable form. `--status` and `--diagnostics` report the policy,
-  the IPv6 classification and the DNS containment.
+  WireGuard connections NetworkManager owns. A profile of the application opens
+  in the pane to the right; a connection the application does not own shows its
+  state, the connect action and its bandwidth. There is no separate detail page
+  and no toolbar.
+- Imports a `.conf` file from the sidebar glyph, a pasted profile or a full
+  configuration text; exports a profile from the pane. A profile is written
+  owner-only and parsed before it is stored. **An imported profile is
+  read-only**: its configuration, routing and DNS mode follow the file. Change
+  it by fixing the file and importing it again, or create a profile with `+`.
+- Connects and disconnects through `nmcli`, as the operator, one tunnel at a
+  time.
+- Puts Export, Delete, Connect, Cancel and Save in one row at the top of the
+  pane. The window subtitle carries the tunnel name, the sidebar row its state,
+  and the pane the live bandwidth of the selected tunnel. `--status` reports the
+  policy and the DNS containment; `--diagnostics` reports the IPv6
+  classification, the prerequisite and the store.
 - Connects and disconnects from the selected profile's pane. Network loss and
   the automatic reconnection are desktop notifications; a manual action shows a
   toast in the window.
@@ -40,23 +48,19 @@ action goes through the fixed polkit helper.
   profile that is still up. A logout or shutdown closes without that dialog.
 - Offers a headless CLI: `--status [--json]`, `--connect`, `--disconnect`,
   `--policy` and `--fix-sysctl`.
-- Exposes the same operations on the user session bus as
-  `com.bit-crafts.VpnManager` (interface `com.bit_crafts.VpnManager1`) for
-  enterprise orchestration. The name is the reverse-DNS of the project's
-  `bit-crafts.com` domain; the per-user paths stay under `benmoussa`.
+- Exposes five methods on the user session bus as `com.bit-crafts.VpnManager`
+  (interface `com.bit_crafts.VpnManager1`): status, version, connect, disconnect
+  and policy. The name is the reverse-DNS of the project's `bit-crafts.com`
+  domain; the per-user paths stay under `benmoussa`.
 
 ## Screenshots
 
 | Master-detail pane | New tunnel |
 |---|---|
-| ![A selected profile: the sidebar, the editable pane, the peers card and the policy card](assets/screenshots/master-detail.png) | ![The new tunnel form](assets/screenshots/new-tunnel.png) |
+| ![A selected imported profile: the sidebar, the read-only pane, the one action row, the bandwidth card and the policy card](assets/screenshots/master-detail.png) | ![The new tunnel form](assets/screenshots/new-tunnel.png) |
 
-| Preferences | About |
-|---|---|
-| ![The appearance preferences](assets/screenshots/preferences.png) | ![The About dialog](assets/screenshots/about.png) |
-
-The screenshots come from the 0.1.0 build; the endpoint, the public keys and the
-machine name are blurred.
+No private key is displayed; the endpoint and the public keys are the ones the
+provider issued for the test device.
 
 ## What it is not
 
@@ -151,9 +155,8 @@ command-line argument.
 
 ### Coming from the previous WireGuard manager
 
-The previous application stored its profiles in its own configuration
-directory. Point the new client at that directory to keep managing them in
-place:
+`--config-dir` reads and writes another profile directory instead of the default
+one; point it at a directory of `.conf` files to manage those in place:
 
 ```bash
 vpn-manager --config-dir <the-previous-configuration-directory>
@@ -164,7 +167,7 @@ in the previous state directory and are rebuilt as the client runs.
 
 ## Build from source
 
-The product consumes **Core v0.4.1** as source: core is not a NuGet package, and
+The product consumes **Core v0.4.2** as source: core is not a NuGet package, and
 the tag and commit are pinned in [`CORE_VERSION`](CORE_VERSION) and
 [`CORE_COMMIT`](CORE_COMMIT). It lives in a gitignored clone at
 `build-dependencies/core`, never in a sibling checkout:
@@ -223,8 +226,8 @@ dotnet test VpnManager.slnx -c Release \
 ```
 
 The report covers the hand-written `VpnManager.Core`, `VpnManager.App` and
-`VpnManager.Helper` assemblies. Core is above 95 % line coverage; the Avalonia
-shell is the residual.
+`VpnManager.Helper` assemblies. The suite is the evidence; a coverage threshold
+is not asserted by the gate.
 
 ## Package the Debian package
 
@@ -278,7 +281,7 @@ basis, with no promised delay or fix.
 ## Licence
 
 `GPL-3.0-or-later`. Copyright (C) 2026 Younes BENMOUSSA
-<younes.benmoussa@pm.me>. [`LICENSE`](LICENSE) carries the GNU GPL version 3
+<younes.benmoussa@bit-crafts.com>. [`LICENSE`](LICENSE) carries the GNU GPL version 3
 text, the one a code host reads at the repository root; the gate compares it with
 [`LICENSES/GPL-3.0-or-later.txt`](LICENSES/GPL-3.0-or-later.txt), the SPDX text
 the REUSE metadata names. The documentation is `CC-BY-SA-4.0`; the third-party

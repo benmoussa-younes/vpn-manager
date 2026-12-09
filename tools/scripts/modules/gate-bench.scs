@@ -1,8 +1,42 @@
-# SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@pm.me>
+# SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
-# gate-bench — bench is advisory for this product.
+
+import "./repo.scs" as repo
 
 public function check(base: path, options: map<string, string>) -> list<string> {
-    io.write_standard_error_line("bench: advisory; no pinned workload is configured")
+    match environment.get_variable("CI") {
+        ok(_) => {
+            io.write_standard_error_line("bench: advisory; the first-frame harness is not run on CI")
+            return []
+        }
+        error(_) => {
+        }
+    }
+
+    let script = "tools/bench/first-frame.sh"
+    if not repo.exists(base, script) {
+        io.write_standard_error_line("bench: {script} is missing")
+        return []
+    }
+
+    let binary = repo.temp_root() + "/opencode/" + base.base_name() + "/aot/app/vpn-manager"
+    if not filesystem.path_exists(binary.to_path()) {
+        io.write_standard_error_line("bench: no AOT binary at {binary}; run `gate aot` first")
+        return []
+    }
+
+    match process.run(process.request("tools/bench/first-frame.sh", [binary, "3"]).with_working_directory(base).with_environment(repo.tool_environment())) {
+        ok(completed) => {
+            if completed.exit_code == 0 {
+                let joined = completed.standard_output.trim_whitespace().split("\n").join(",")
+                io.write_standard_error_line("bench: first frame ms {joined}")
+            } else {
+                io.write_standard_error_line("bench: first-frame.sh exit {completed.exit_code}: {completed.standard_error.trim_whitespace()}")
+            }
+        }
+        error(failure) => {
+            io.write_standard_error_line("bench: cannot run the harness: {failure.kind}")
+        }
+    }
     return []
 }

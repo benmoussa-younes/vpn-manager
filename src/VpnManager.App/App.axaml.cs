@@ -7,21 +7,14 @@ using Core.UI.Hosting;
 
 namespace VpnManager.App;
 
-/// <summary>
-/// Application lifetime. The shared <see cref="CoreApplication"/> owns Fluent, the
-/// theme variant and the application id; this type owns only the host, the window
-/// and the single-instance activation.
-/// </summary>
 public partial class App : CoreApplication
 {
     private ShutdownCoordinator? _shutdown;
     private PosixSignalRegistration? _sigterm;
     private PosixSignalRegistration? _sigint;
 
-    /// <inheritdoc />
     protected override string ApplicationId => Program.ApplicationId;
 
-    /// <inheritdoc />
     public override void Initialize()
     {
         base.Initialize();
@@ -35,8 +28,6 @@ public partial class App : CoreApplication
         var shutdown = _shutdown;
         if (shutdown is null || shutdown.IsStarted)
         {
-            // No coordinator, or already shutting down: let the default
-            // termination win instead of swallowing a second signal.
             return;
         }
 
@@ -55,18 +46,14 @@ public partial class App : CoreApplication
             }
             catch (Exception)
             {
-                // The process is exiting; a disposal failure must not keep it alive.
             }
 
             return;
         }
 
-        // A logout or a shutdown must not wait on a wedged disposal: the session
-        // manager would time out and the operator would have to force the machine.
         Environment.Exit(0);
     }
 
-    /// <inheritdoc />
     public override void OnFrameworkInitializationCompleted()
     {
         ShellWindow? shell = null;
@@ -75,8 +62,6 @@ public partial class App : CoreApplication
         {
             if (Program.Host is not { } host)
             {
-                // A headless test starts the application for its resources and
-                // never creates a product host.
                 base.OnFrameworkInitializationCompleted();
                 return;
             }
@@ -102,9 +87,6 @@ public partial class App : CoreApplication
                 root.Logger);
             _shutdown = shutdown;
 
-            // A logout or a shutdown is not an operator quit: answer the close
-            // request without the disconnect dialog, and exit on SIGTERM even if
-            // the window never receives a close event.
             _sigterm = PosixSignalRegistration.Create(PosixSignal.SIGTERM, OnSessionSignal);
             _sigint = PosixSignalRegistration.Create(PosixSignal.SIGINT, OnSessionSignal);
             desktop.Exit += (_, _) =>
@@ -115,9 +97,6 @@ public partial class App : CoreApplication
 
             window.QuitRequested += () => shutdown.RunAsync();
 
-            // With the quit close behaviour, closing the window must end the
-            // process: nothing else keeps it alive, and a window that cannot be
-            // re-shown must not leave an unreachable instance behind.
             var windowClosed = false;
             window.Closed += (_, _) =>
             {
@@ -145,8 +124,6 @@ public partial class App : CoreApplication
 
         base.OnFrameworkInitializationCompleted();
 
-        // The base sets the startup variant, so the stored preference is applied
-        // after it, or the base would win.
         shell?.ApplyAppearance();
     }
 }

@@ -1,12 +1,4 @@
 #!/bin/sh
-# Build the Debian binary package from the working copy.
-#
-# The build is a Native AOT publish staged into a dpkg tree and packed with
-# dpkg-deb, so it needs no debhelper. The debian/ directory remains the policy
-# source for a future signed source package.
-#
-# Prerequisites: the .NET SDK pinned by global.json, a clang toolchain (Native
-# AOT), dpkg-deb, and the pinned Core clone in build-dependencies/core.
 set -eu
 
 here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
@@ -38,9 +30,9 @@ mkdir -p "$pkg/DEBIAN" "$pkg/usr/lib/vpn-manager" "$pkg/usr/bin" \
     "$pkg/usr/share/lintian/overrides"
 
 dotnet publish "$repo/src/VpnManager.App/VpnManager.App.csproj" \
-    -c Release -r linux-x64 -o "$pkg/usr/lib/vpn-manager"
+    -c Release -r linux-x64 -p:DebugType=none -o "$pkg/usr/lib/vpn-manager"
 dotnet publish "$repo/src/VpnManager.Helper/VpnManager.Helper.csproj" \
-    -c Release -r linux-x64 -o "$pkg/usr/lib/vpn-manager"
+    -c Release -r linux-x64 -p:DebugType=none -o "$pkg/usr/lib/vpn-manager"
 
 find "$pkg/usr/lib/vpn-manager" -type f \( -name '*.dbg' -o -name '*.pdb' -o -name '*.xml' \) -delete
 if command -v strip >/dev/null 2>&1; then
@@ -58,6 +50,7 @@ cp "$repo/packaging/polkit/com.bit-crafts.vpn-manager.policy" "$pkg/usr/share/po
 cp "$repo/packaging/dbus/com.bit-crafts.VpnManager.service" "$pkg/usr/share/dbus-1/services/"
 
 cp "$repo/NOTICE" "$repo/THIRD-PARTY" "$pkg/usr/share/doc/vpn-manager/"
+cp "$repo/SECURITY.md" "$pkg/usr/share/doc/vpn-manager/"
 cp "$repo/LICENSES/GPL-3.0-or-later.txt" "$repo/LICENSES/LGPL-3.0-or-later.txt" "$repo/LICENSES/CC-BY-SA-4.0.txt" "$pkg/usr/share/doc/vpn-manager/"
 cp "$repo/packaging/debian/copyright" "$pkg/usr/share/doc/vpn-manager/copyright"
 gzip -9 -n -c "$repo/packaging/debian/vpn-manager.1" > "$pkg/usr/share/man/man1/vpn-manager.1.gz"
@@ -67,7 +60,7 @@ cat > "$pkg/DEBIAN/control" <<EOF
 Package: vpn-manager
 Version: $version-1
 Architecture: amd64
-Maintainer: Younes Benmoussa <younes.benmoussa@pm.me>
+Maintainer: Younes Benmoussa <younes.benmoussa@bit-crafts.com>
 Installed-Size: $installed_size
 Depends: libc6, network-manager, wireguard-tools, procps, pkexec, libfontconfig1, libx11-6, libice6, libsm6, libxext6, libxrandr2, libxi6, libxcursor1
 Suggests: wireguard
@@ -87,15 +80,11 @@ Description: per-user WireGuard client for Debian GNOME
  polkit helper.
 EOF
 
-# dh expands the token when it builds the source package; this manual package
-# has no debhelper, so the staged script must not carry it.
 sed '/^#DEBHELPER#$/d' "$repo/packaging/debian/vpn-manager.postinst" > "$pkg/DEBIAN/postinst"
 chmod 0755 "$pkg/DEBIAN/postinst"
 cp "$repo/packaging/debian/vpn-manager.lintian-overrides" "$pkg/usr/share/lintian/overrides/vpn-manager"
 gzip -9 -n -c "$repo/packaging/debian/changelog" > "$pkg/usr/share/doc/vpn-manager/changelog.Debian.gz"
 
-# Debian files are world-readable: the source tree may carry the operator's
-# group umask, so the staged modes are fixed here instead of trusted.
 find "$pkg" -type d -exec chmod 0755 {} +
 find "$pkg" -type f -exec chmod 0644 {} +
 chmod 0755 "$pkg/usr/lib/vpn-manager/vpn-manager"

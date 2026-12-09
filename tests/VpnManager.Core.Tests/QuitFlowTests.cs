@@ -7,7 +7,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>The quit and close confirmations: what is asked, and when the VPN is disconnected.</summary>
 public sealed class QuitFlowTests
 {
     [Fact]

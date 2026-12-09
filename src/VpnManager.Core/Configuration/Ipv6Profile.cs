@@ -2,20 +2,8 @@ using VpnManager.Core.Model;
 
 namespace VpnManager.Core.Configuration;
 
-/// <summary>
-/// Reads how complete a profile's IPv6 is and can strip it. It is pure, so the
-/// decision is tested without a machine.
-/// </summary>
-/// <remarks>
-/// A profile is <see cref="Ipv6Completeness.Complete"/> only when it has an IPv6
-/// address <em>and</em> routes <c>::/0</c>; anything else that mentions IPv6 is
-/// partial and would be half-configured on connect.
-/// </remarks>
 public static class Ipv6Profile
 {
-    /// <summary>Classifies the profile's IPv6.</summary>
-    /// <param name="configuration">The configuration.</param>
-    /// <returns>The completeness.</returns>
     public static Ipv6Completeness Classify(TunnelConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
@@ -34,9 +22,6 @@ public static class Ipv6Profile
             : Ipv6Completeness.Partial;
     }
 
-    /// <summary>Returns a copy with every IPv6 address, resolver and prefix removed.</summary>
-    /// <param name="configuration">The configuration.</param>
-    /// <returns>The IPv4-only configuration.</returns>
     public static TunnelConfiguration StripIpv6(TunnelConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);

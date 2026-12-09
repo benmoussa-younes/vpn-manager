@@ -11,11 +11,6 @@ using VpnManager.Core.Validation;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The branches the main suites leave: an endpoint form, a directory refusal, a
-/// counter that is missing, a command that throws, and the presenter's refusals
-/// and guarded failure. Each is a shipped path, so each is asserted.
-/// </summary>
 public sealed class BranchCoverageTests
 {
     [Theory]
@@ -265,7 +260,7 @@ public sealed class BranchCoverageTests
             {
                 Tunnels =
                 [
-                    new TunnelStateEntry { Name = "wg0", Scope = TunnelScope.System, Verified = true },
+                    new TunnelStateEntry { Name = "wg0", Scope = TunnelScope.System, Source = "created", Verified = true },
                     new TunnelStateEntry { Name = "other", Scope = TunnelScope.System, Verified = true },
                 ],
             },

@@ -13,13 +13,6 @@ using VpnManager.Core.Presentation;
 
 namespace VpnManager.App.Views;
 
-/// <summary>
-/// The tunnel editor as a shell page (MVP, passive view). A centred, max-width
-/// column groups the fields into cards — identity and keys, interface and routing,
-/// peers — on the same label grid as the detail page. The actions live in the
-/// shell toolbar. It never receives a private key: the private-key box is empty
-/// and means "keep the key the presenter holds".
-/// </summary>
 public sealed class TunnelEditorView : UserControl, IView
 {
     private const double LabelColumn = 140;
@@ -44,7 +37,6 @@ public sealed class TunnelEditorView : UserControl, IView
     private int _loadedRoutingMode;
     private string _loadedFingerprint = string.Empty;
 
-    /// <summary>Initializes the editor page and wires its controls to semantic events.</summary>
     public TunnelEditorView()
     {
         _name = Field("The interface name and the file stem");
@@ -113,8 +105,6 @@ public sealed class TunnelEditorView : UserControl, IView
             Row("Options", options),
             Row("Routing", _routingMode));
 
-        // The peers card is hosted in the pane's second column; its action sits in
-        // the card header, where the peers are.
         var addPeer = new Button { Content = "Add peer", VerticalAlignment = VerticalAlignment.Center };
         addPeer.Click += (_, _) => PeerAddRequested?.Invoke();
         var peersHeading = new Grid { ColumnDefinitions = new ColumnDefinitions("*,Auto") };
@@ -132,8 +122,6 @@ public sealed class TunnelEditorView : UserControl, IView
             Children = { _error, identity, routing },
         };
 
-        // Embedded in the master-detail pane: the pane owns the scroll view and
-        // the column width, so the form must not re-centre itself.
         _column.HorizontalAlignment = HorizontalAlignment.Stretch;
         Content = _column;
 
@@ -146,8 +134,6 @@ public sealed class TunnelEditorView : UserControl, IView
         _table.TextChanged += (_, _) => OnChanged();
         _routingMode.SelectionChanged += (_, _) =>
         {
-            // The selector can commit the value loaded from the snapshot after
-            // Load has returned; that is not an operator edit.
             if (_loading || _routingMode.SelectedIndex == _loadedRoutingMode)
             {
                 return;
@@ -157,65 +143,44 @@ public sealed class TunnelEditorView : UserControl, IView
         };
     }
 
-    /// <summary>Raised when the operator asked to save the editor.</summary>
     public event Action<EditorInput>? SaveRequested;
 
-    /// <summary>Raised when the operator dismissed the editor.</summary>
     public event Action? CancelRequested;
 
-    /// <summary>Raised when the operator asked to add a peer row.</summary>
     public event Action? PeerAddRequested;
 
-    /// <summary>Raised when the operator asked to remove the peer row at the index.</summary>
     public event Action<int>? PeerRemoveRequested;
 
-    /// <summary>Gets the peers card, hosted in the pane's second column.</summary>
     internal Control PeersSection { get; }
 
-    /// <summary>Raised when a field changed, so the pane can mark the form dirty.</summary>
     public event Action? Changed;
 
-    /// <summary>Raised when the operator asked to generate a key pair.</summary>
     public event Action? KeyPairRequested;
 
-    /// <summary>Gets the number of peer rows currently shown.</summary>
     public int PeerRowCount => _peerRows.Count;
 
-    /// <summary>Gets the peer rows currently shown, for tests.</summary>
     internal IReadOnlyList<PeerEditorRow> PeerRows => _peerRows;
 
-    /// <summary>Gets the name field, for tests.</summary>
     internal TextBox NameBox => _name;
 
-    /// <summary>Gets the private-key field, for tests.</summary>
     internal TextBox PrivateKeyBox => _privateKey;
 
-    /// <summary>Gets the addresses field, for tests.</summary>
     internal TextBox AddressesBox => _addresses;
 
-    /// <summary>Gets the DNS field, for tests.</summary>
     internal TextBox DnsBox => _dns;
 
-    /// <summary>Gets the listen-port field, for tests.</summary>
     internal TextBox ListenPortBox => _listenPort;
 
-    /// <summary>Gets the MTU field, for tests.</summary>
     internal TextBox MtuBox => _mtu;
 
-    /// <summary>Gets the routing-table field, for tests.</summary>
     internal TextBox TableBox => _table;
 
-    /// <summary>Gets the routing-mode selector, for tests.</summary>
     internal ComboBox RoutingModeBox => _routingMode;
 
-    /// <summary>Gets the public-key line, for tests.</summary>
     internal TextBlock PublicKeyText => _publicKey;
 
-    /// <summary>Gets the error line, for tests.</summary>
     internal TextBlock ErrorText => _errorText;
 
-    /// <summary>Sets every field of the editor from the snapshot.</summary>
-    /// <param name="editor">The editor state; it contains no private key.</param>
     public void Load(EditorSnapshot editor)
     {
         ArgumentNullException.ThrowIfNull(editor);
@@ -252,9 +217,6 @@ public sealed class TunnelEditorView : UserControl, IView
             _loading = false;
         }
 
-        // Avalonia raises TextChanged through the dispatcher, after the load has
-        // returned: a field the presenter filled would otherwise look like an
-        // operator edit and turn the header dot on. The fingerprint is the guard.
         _loadedFingerprint = Fingerprint(ReadInput());
         _name.Focus();
     }
@@ -295,9 +257,6 @@ public sealed class TunnelEditorView : UserControl, IView
                 peer.Endpoint,
                 peer.PersistentKeepalive))));
 
-    /// <summary>Updates only the key identity line, so a generation keeps the rest.</summary>
-    /// <param name="hasPrivateKey">Whether the presenter now holds a private key.</param>
-    /// <param name="publicKey">The derived public key, or <see langword="null"/>.</param>
     public void UpdateKeys(bool hasPrivateKey, string? publicKey)
     {
         _publicKey.Text = publicKey is null ? "Not available yet." : publicKey;
@@ -306,8 +265,6 @@ public sealed class TunnelEditorView : UserControl, IView
             : "Required";
     }
 
-    /// <summary>Appends a peer row.</summary>
-    /// <param name="peer">The row to initialize.</param>
     public void AppendPeer(EditorPeerInput peer)
     {
         ArgumentNullException.ThrowIfNull(peer);
@@ -328,8 +285,6 @@ public sealed class TunnelEditorView : UserControl, IView
         _peers.Children.Add(row);
     }
 
-    /// <summary>Removes the peer row at the index.</summary>
-    /// <param name="index">The row index.</param>
     public void RemovePeer(int index)
     {
         if (index < 0 || index >= _peerRows.Count)
@@ -341,9 +296,6 @@ public sealed class TunnelEditorView : UserControl, IView
         _peerRows.RemoveAt(index);
     }
 
-    /// <summary>Marks the offending field and shows the message.</summary>
-    /// <param name="fieldKey">One of the <see cref="EditorField"/> constants.</param>
-    /// <param name="message">The message; an empty message clears the marker.</param>
     public void SetEditorError(string fieldKey, string message)
     {
         ArgumentNullException.ThrowIfNull(fieldKey);
@@ -368,8 +320,6 @@ public sealed class TunnelEditorView : UserControl, IView
         control.Focus();
     }
 
-    /// <summary>Reads every field back as the save input.</summary>
-    /// <returns>The values as they are in the fields.</returns>
     public EditorInput ReadInput() => new(
         _name.Text ?? string.Empty,
         _privateKey.Text ?? string.Empty,
@@ -381,9 +331,6 @@ public sealed class TunnelEditorView : UserControl, IView
         _routingMode.SelectedIndex == 1 ? TunnelRoutingMode.Full : TunnelRoutingMode.Split,
         _peerRows.Select(row => row.Read()).ToArray());
 
-    /// <summary>Handles one of the editor's own shell command ids.</summary>
-    /// <param name="id">The command id.</param>
-    /// <returns><see langword="true"/> when the id was one of the editor's.</returns>
     public bool HandleCommand(string id)
     {
         ArgumentNullException.ThrowIfNull(id);
@@ -407,8 +354,6 @@ public sealed class TunnelEditorView : UserControl, IView
         }
     }
 
-    /// <summary>Publishes the editor's chrome and commands to the shell.</summary>
-    /// <param name="host">The shell host.</param>
     public void PublishSnapshot(IViewHost host)
     {
         ArgumentNullException.ThrowIfNull(host);
@@ -425,14 +370,10 @@ public sealed class TunnelEditorView : UserControl, IView
             ])));
     }
 
-    /// <inheritdoc />
     public void SetBusy(bool busy)
     {
-        // The editor is a short form; the shell's busy overlay is driven by the
-        // presenter's overall operation, not by the page.
     }
 
-    /// <inheritdoc />
     public void ShowError(CoreError error)
     {
         ArgumentNullException.ThrowIfNull(error);

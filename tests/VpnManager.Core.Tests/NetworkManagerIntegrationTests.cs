@@ -7,11 +7,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The NetworkManager integration: the workstation product provisions the tunnel
-/// as an <c>nmcli</c> connection, so the application must read and toggle that
-/// source of truth rather than assume a wg-quick file.
-/// </summary>
 public sealed class NetworkManagerConnectionParserTests
 {
     [Fact]
@@ -48,7 +43,6 @@ public sealed class NetworkManagerConnectionParserTests
     }
 }
 
-/// <summary>The service and presenter over a fake NetworkManager.</summary>
 public sealed class NetworkManagerIntegrationTests
 {
     [Fact]
@@ -223,7 +217,6 @@ public sealed class NetworkManagerIntegrationTests
             networkManagerOwner: owner);
 }
 
-/// <summary>The real adapter over a scripted process seam.</summary>
 public sealed class NmcliNetworkManagerConnectionsTests
 {
     [Fact]
@@ -257,7 +250,6 @@ public sealed class NmcliNetworkManagerConnectionsTests
 
         await connections.ListWireGuardConnectionsAsync();
 
-        // A passive refresh spawns only the list call, no per-connection detail.
         Assert.Equal(afterFirst + 1, runner.Requests.Count);
     }
 
@@ -421,6 +413,112 @@ public sealed class NmcliNetworkManagerConnectionsTests
     }
 
     [Fact]
+    public async Task An_ipv6_disabled_connection_skips_the_ipv6_dns_fields()
+    {
+        var runner = new FakeProcessRunner(request =>
+            request.Arguments.Contains("ipv6.method")
+                ? ProcessResult.Completed(0, "disabled\n", string.Empty)
+                : ProcessResult.Completed(0, string.Empty, string.Empty));
+        var connections = new NmcliNetworkManagerConnections(runner);
+
+        var result = await connections.ApplyDnsAsync(
+            "FR-222",
+            ["10.2.0.1"],
+            [],
+            NetworkManagerDnsMode.Profile,
+            includeIpv6: true);
+
+        Assert.True(result.IsSuccess);
+        var modify = Assert.Single(runner.Requests, request => request.Arguments.Contains("modify"));
+        var command = string.Join(' ', modify.Arguments);
+        Assert.Contains("ipv4.dns 10.2.0.1", command, StringComparison.Ordinal);
+        Assert.DoesNotContain("ipv6.dns", command, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_profile_dns_mode_lets_resolved_fall_back_to_plain_dns()
+    {
+        var runner = new FakeProcessRunner(_ => ProcessResult.Completed(0, string.Empty, string.Empty));
+        var connections = new NmcliNetworkManagerConnections(runner);
+
+        var result = await connections.ApplyDnsAsync(
+            "wg0",
+            ["10.0.0.1"],
+            [],
+            NetworkManagerDnsMode.Profile,
+            includeIpv6: false);
+
+        Assert.True(result.IsSuccess);
+        var modify = Assert.Single(runner.Requests, request => request.Arguments.Contains("modify"));
+        var command = string.Join(' ', modify.Arguments);
+        Assert.Contains("connection.dns-over-tls 1", command, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_system_dns_mode_restores_the_default_dot_setting()
+    {
+        var runner = new FakeProcessRunner(_ => ProcessResult.Completed(0, string.Empty, string.Empty));
+        var connections = new NmcliNetworkManagerConnections(runner);
+
+        var result = await connections.ApplyDnsAsync(
+            "wg0",
+            ["10.0.0.1"],
+            [],
+            NetworkManagerDnsMode.System,
+            includeIpv6: false);
+
+        Assert.True(result.IsSuccess);
+        var modify = Assert.Single(runner.Requests, request => request.Arguments.Contains("modify"));
+        var command = string.Join(' ', modify.Arguments);
+        Assert.Contains("connection.dns-over-tls -1", command, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task A_system_mode_clears_the_profile_resolver_and_restores_the_automatic_dns()
+    {
+        var runner = new FakeProcessRunner(_ => ProcessResult.Completed(0, string.Empty, string.Empty));
+        var connections = new NmcliNetworkManagerConnections(runner);
+
+        var result = await connections.ApplyDnsAsync(
+            "wg0",
+            ["10.10.0.1"],
+            ["corp.example"],
+            NetworkManagerDnsMode.System,
+            includeIpv6: false);
+
+        Assert.True(result.IsSuccess);
+        var modify = Assert.Single(runner.Requests, request => request.Arguments.Contains("modify"));
+        var command = string.Join(' ', modify.Arguments);
+        Assert.DoesNotContain("10.10.0.1", command, StringComparison.Ordinal);
+        Assert.DoesNotContain("corp.example", command, StringComparison.Ordinal);
+        Assert.Contains("ipv4.ignore-auto-dns no", command, StringComparison.Ordinal);
+        Assert.Contains("ipv4.dns-priority 0", command, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Connecting_applies_the_dns_before_the_autoconnect()
+    {
+        var store = new FakeWireGuardConfigStore();
+        store.Files["wg0"] = TestData.SampleConfigText;
+        var networkManager = new FakeNetworkManagerConnections();
+        networkManager.Connections.Add(new NetworkManagerConnection("wg0", "wg0", false, ["user:alice"]));
+        var service = new TunnelService(
+            store,
+            new FakeWireGuardRuntimeInspector(),
+            TunnelScope.User,
+            networkManager: networkManager,
+            networkManagerOwner: "alice");
+
+        var started = await service.StartAsync("wg0");
+
+        Assert.True(started.IsSuccess);
+        var dns = networkManager.Calls.IndexOf("dns:wg0");
+        var auto = networkManager.Calls.IndexOf("autoconnect:wg0");
+        Assert.True(dns >= 0, string.Join(",", networkManager.Calls));
+        Assert.True(auto < 0 || dns < auto, string.Join(",", networkManager.Calls));
+    }
+
+    [Fact]
     public async Task An_option_shaped_import_path_is_refused_before_nmcli()
     {
         var runner = new FakeProcessRunner(_ => ProcessResult.Completed(0, string.Empty, string.Empty));
@@ -446,7 +544,7 @@ public sealed class NmcliNetworkManagerConnectionsTests
             NetworkManagerDnsMode.Profile);
 
         Assert.True(result.IsSuccess);
-        var command = string.Join(' ', Assert.Single(runner.Requests).Arguments);
+        var command = string.Join(' ', Assert.Single(runner.Requests, request => request.Arguments.Contains("modify")).Arguments);
         Assert.Contains("ipv4.dns-search corp.example", command, StringComparison.Ordinal);
         Assert.DoesNotContain("~", command, StringComparison.Ordinal);
     }
@@ -510,7 +608,7 @@ public sealed class NmcliNetworkManagerConnectionsTests
             NetworkManagerDnsMode.Split);
 
         Assert.True(result.IsSuccess);
-        var command = string.Join(' ', Assert.Single(runner.Requests).Arguments);
+        var command = string.Join(' ', Assert.Single(runner.Requests, request => request.Arguments.Contains("modify")).Arguments);
         Assert.Contains("ipv4.dns 10.0.0.1", command, StringComparison.Ordinal);
         Assert.Contains("ipv6.dns 2001:db8::1", command, StringComparison.Ordinal);
         Assert.Contains("ipv4.dns-search ~corp.example,~search.example", command, StringComparison.Ordinal);

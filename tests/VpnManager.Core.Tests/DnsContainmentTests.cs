@@ -4,11 +4,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The read-only DNS containment probe: the <c>resolvectl</c> text becomes a state,
-/// and the state becomes an honest verdict. An uncontained link is a warning, never
-/// a false "protected".
-/// </summary>
 public sealed class DnsContainmentTests
 {
     [Fact]

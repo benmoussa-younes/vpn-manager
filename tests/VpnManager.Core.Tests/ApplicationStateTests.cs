@@ -5,10 +5,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The application memory: a configured but unreadable tunnel stays visible, the
-/// index is updated on every operation, and a readable directory reconciles it.
-/// </summary>
 public sealed class ApplicationStateTests
 {
     [Fact]
@@ -103,7 +99,6 @@ public sealed class ApplicationStateTests
 
         await service.ListTunnelsAsync();
 
-        // A poll or --diagnostics must not rewrite the state document.
         Assert.Equal(0, state.Saves);
         Assert.Equal(2, state.State.Tunnels.Count);
     }

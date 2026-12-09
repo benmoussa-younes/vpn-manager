@@ -10,7 +10,6 @@ using VpnManager.Core.Validation;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>Adversarial inputs for the parser, the policy service and the nmcli seam.</summary>
 public sealed class HardeningTests
 {
     [Fact]

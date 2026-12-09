@@ -3,31 +3,14 @@ using VpnManager.Core.Model;
 
 namespace VpnManager.Core.Configuration;
 
-/// <summary>
-/// The pure full/split convergence. It reproduces, as a value transformation, what
-/// the workstation's <c>ensure_wg_mode_directives</c> does to a wg-quick file:
-/// full pins the default route and wg-quick's fwmark, split removes both and keeps
-/// the mesh list. The first peer is the managed one; every other peer is preserved.
-/// </summary>
-/// <remarks>
-/// The values are the ones the deployment uses: the default route is
-/// <c>0.0.0.0/0, ::/0</c>, the table is <c>auto</c> and the fwmark is 51820 (the
-/// value wg-quick derives for a default route; <c>0xca6c</c> in hex).
-/// </remarks>
 public static class RoutingModeConvergence
 {
-    /// <summary>The routing table value a full tunnel requires.</summary>
     public const string FullTable = "auto";
 
-    /// <summary>The fwmark a full tunnel requires, as wg-quick's default-route value.</summary>
     public const int FullFwMarkValue = 51820;
 
-    /// <summary>The two prefixes that make a peer carry the default route.</summary>
     public static IReadOnlyList<string> FullAllowedIPs { get; } = ["0.0.0.0/0", "::/0"];
 
-    /// <summary>Decides the mode of a configuration from its first peer's allowed IPs.</summary>
-    /// <param name="configuration">The configuration.</param>
-    /// <returns>The detected mode.</returns>
     public static TunnelRoutingMode Detect(TunnelConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
@@ -38,15 +21,6 @@ public static class RoutingModeConvergence
             : TunnelRoutingMode.Split;
     }
 
-    /// <summary>
-    /// Applies a mode to a configuration. Switching to split without a mesh list
-    /// while the tunnel still carries the default route is refused, exactly as the
-    /// deployment refuses to leave the full route under a split guard.
-    /// </summary>
-    /// <param name="configuration">The configuration to converge.</param>
-    /// <param name="mode">The mode to apply.</param>
-    /// <param name="splitAllowedIps">The mesh prefixes for split mode, when known.</param>
-    /// <returns>The converged configuration, or the refusal.</returns>
     public static Result<TunnelConfiguration> Apply(
         TunnelConfiguration configuration,
         TunnelRoutingMode mode,

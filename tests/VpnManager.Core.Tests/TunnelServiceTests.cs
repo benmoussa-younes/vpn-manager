@@ -7,10 +7,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The application operations, exercised entirely through fakes: no privileged
-/// command runs and no configuration file outside memory is touched.
-/// </summary>
 public sealed class TunnelServiceTests
 {
     [Fact]
@@ -141,8 +137,11 @@ public sealed class TunnelServiceTests
     {
         var context = CreateContext();
         context.Store.Files["wg0"] = TestData.SampleConfigText;
+        var state = new FakeApplicationStateStore();
+        state.SeedCreated("wg0", TunnelScope.System);
+        var service = new TunnelService(context.Store, context.Inspector, stateStore: state);
 
-        var result = context.Service.Update(TestData.SampleConfiguration());
+        var result = service.Update(TestData.SampleConfiguration());
 
         Assert.True(result.IsSuccess);
         Assert.Equal("wg0", Assert.Single(context.Store.Writes).Name);

@@ -5,11 +5,6 @@ using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
-/// <summary>
-/// The routing mode applied on save and the journal entry a delete records.
-/// Everything runs with fakes; the application no longer installs prerequisites or
-/// reloads a running tunnel.
-/// </summary>
 public sealed class ProvisioningUiTests
 {
     [Fact]
