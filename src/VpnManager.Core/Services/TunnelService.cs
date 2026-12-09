@@ -749,9 +749,20 @@ public sealed class TunnelService
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
 
         var entry = KnownTunnels().GetValueOrDefault(name);
-        return !IsCreated(entry)
-            ? new TunnelPolicy(AutoReconnect: entry?.AutoReconnect ?? true, DeriveDnsMode(name), [])
-            : new TunnelPolicy(entry!.AutoReconnect, entry.DnsMode, entry.DnsSearchDomains);
+        if (entry is null)
+        {
+            return new TunnelPolicy(AutoReconnect: true, DeriveDnsMode(name), []);
+        }
+
+        return !IsCreated(entry) && HasConfiguration(name)
+            ? new TunnelPolicy(entry.AutoReconnect, DeriveDnsMode(name), [])
+            : new TunnelPolicy(entry.AutoReconnect, entry.DnsMode, entry.DnsSearchDomains);
+    }
+
+    private bool HasConfiguration(string name)
+    {
+        var exists = _store.Exists(name);
+        return exists.TryGetValue(out var present) && present;
     }
 
     public TunnelPolicy GetPolicy(string name, TunnelConfiguration configuration)
@@ -760,9 +771,14 @@ public sealed class TunnelService
         ArgumentNullException.ThrowIfNull(configuration);
 
         var entry = KnownTunnels().GetValueOrDefault(name);
+        if (entry is null)
+        {
+            return new TunnelPolicy(AutoReconnect: true, PolicyDefaults.DnsMode(configuration), []);
+        }
+
         return !IsCreated(entry)
-            ? new TunnelPolicy(AutoReconnect: entry?.AutoReconnect ?? true, PolicyDefaults.DnsMode(configuration), [])
-            : new TunnelPolicy(entry!.AutoReconnect, entry.DnsMode, entry.DnsSearchDomains);
+            ? new TunnelPolicy(entry.AutoReconnect, PolicyDefaults.DnsMode(configuration), [])
+            : new TunnelPolicy(entry.AutoReconnect, entry.DnsMode, entry.DnsSearchDomains);
     }
 
     public Result<TunnelRoutingMode> RoutingMode(string name)

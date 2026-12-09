@@ -15,8 +15,8 @@ action goes through the fixed polkit helper.
   `~/.config/benmoussa/vpn-manager` (or the `--config-dir` value) and the
   WireGuard connections NetworkManager owns. A profile of the application opens
   in the pane to the right; a connection the application does not own shows its
-  state and the connect action only. There is no separate detail page and no
-  toolbar.
+  state, the connect action and its bandwidth. There is no separate detail page
+  and no toolbar.
 - Imports a `.conf` file from the sidebar glyph, a pasted profile or a full
   configuration text; exports a profile from the pane. A profile is written
   owner-only and parsed before it is stored. **An imported profile is
@@ -25,10 +25,10 @@ action goes through the fixed polkit helper.
 - Connects and disconnects through `nmcli`, as the operator, one tunnel at a
   time.
 - Puts Export, Delete, Connect, Cancel and Save in one row at the top of the
-  pane; the window subtitle carries the tunnel name, the pane its state and the
-  live bandwidth of the selected tunnel. `--status` reports the policy and the
-  DNS containment; `--diagnostics` reports the IPv6 classification, the
-  prerequisite and the store.
+  pane. The window subtitle and the sidebar row carry the tunnel name and its
+  state; the pane carries the live bandwidth of the selected tunnel. `--status`
+  reports the policy and the DNS containment; `--diagnostics` reports the IPv6
+  classification, the prerequisite and the store.
 - Connects and disconnects from the selected profile's pane. Network loss and
   the automatic reconnection are desktop notifications; a manual action shows a
   toast in the window.

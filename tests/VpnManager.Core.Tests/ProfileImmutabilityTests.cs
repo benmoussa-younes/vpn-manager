@@ -182,6 +182,31 @@ public sealed class ProfileImmutabilityTests
         Assert.True(imported.IsSuccess);
     }
 
+    [Fact]
+    public async Task A_foreign_connection_keeps_its_own_policy()
+    {
+        var store = new FakeWireGuardConfigStore();
+        var networkManager = new FakeNetworkManagerConnections();
+        networkManager.Connections.Add(new NetworkManagerConnection("Corp", "wg0", false, ["user:alice"]));
+        var state = new FakeApplicationStateStore();
+        var service = new TunnelService(
+            store,
+            new FakeWireGuardRuntimeInspector(),
+            TunnelScope.User,
+            state,
+            networkManager,
+            "alice");
+
+        var saved = await service.SetPolicyAsync(
+            "Corp",
+            new TunnelPolicy(AutoReconnect: true, NetworkManagerDnsMode.Split, ["corp.example"]));
+
+        Assert.True(saved.IsSuccess);
+        var policy = service.GetPolicy("Corp");
+        Assert.Equal(NetworkManagerDnsMode.Split, policy.DnsMode);
+        Assert.Equal(["corp.example"], policy.SearchDomains);
+    }
+
     private static (TunnelService Service, FakeWireGuardConfigStore Store) Build(
         string source,
         NetworkManagerDnsMode storedMode = NetworkManagerDnsMode.Profile)
