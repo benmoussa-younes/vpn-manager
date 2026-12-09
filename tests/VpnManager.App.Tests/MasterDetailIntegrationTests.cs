@@ -402,7 +402,7 @@ public sealed class MasterDetailIntegrationTests
             new FakeStateStore(),
             networkManager,
             "alice",
-            importDirectory: Path.Combine(Path.GetTempPath(), "vpn-manager-pane-tests"));
+            importDirectory: Path.Combine(Path.GetTempPath(), "vpn-manager-pane-tests", Guid.NewGuid().ToString("N")));
         var view = new TunnelListView();
         var host = new FakeApplicationHost();
         view.AttachHost(host);

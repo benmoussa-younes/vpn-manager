@@ -228,7 +228,7 @@ public sealed class CliRunnerTests
             state,
             networkManager,
             "alice",
-            importDirectory: Path.Combine(Path.GetTempPath(), "vpn-manager-cli-tests"));
+            importDirectory: Path.Combine(Path.GetTempPath(), "vpn-manager-cli-tests", Guid.NewGuid().ToString("N")));
         var rootActions = new FakeRootActions { Available = rootAvailable };
         return (new CliRunner(service, store.ConfigDirectory, rootActions, readOnly, logger, journal), rootActions, networkManager, state);
     }

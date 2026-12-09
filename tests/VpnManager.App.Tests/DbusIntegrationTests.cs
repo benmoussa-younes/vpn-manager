@@ -20,8 +20,8 @@ public sealed class DbusIntegrationTests
     public async Task TheSessionServiceAnswersVersionAndStatus()
     {
         Assert.SkipUnless(
-            Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 },
-            "No session D-Bus address; run under dbus-run-session.");
+            PrivateBus,
+            "No private session bus; run the gate's integration route under dbus-run-session.");
 
         var store = new FakeConfigStore();
         store.Files["wg0"] = AppTestData.SampleConfig;
@@ -34,7 +34,7 @@ public sealed class DbusIntegrationTests
             new FakeStateStore(),
             networkManager,
             "alice",
-            importDirectory: Path.Combine(Path.GetTempPath(), "vpn-manager-dbus-tests"));
+            importDirectory: Path.Combine(Path.GetTempPath(), "vpn-manager-dbus-tests", Guid.NewGuid().ToString("N")));
 
         await using var dbus = new VpnManagerDbusService(service, store.ConfigDirectory);
         using var lifetime = new CancellationTokenSource(TimeSpan.FromSeconds(15));
@@ -51,8 +51,8 @@ public sealed class DbusIntegrationTests
     public async Task TheServiceRefusesAnUnknownDnsMode()
     {
         Assert.SkipUnless(
-            Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 },
-            "No session D-Bus address; run under dbus-run-session.");
+            PrivateBus,
+            "No private session bus; run the gate's integration route under dbus-run-session.");
 
         var service = new TunnelService(
             new FakeConfigStore(),
@@ -76,8 +76,8 @@ public sealed class DbusIntegrationTests
     public async Task ConnectingAnUnusableProfileIsAnErrorReply()
     {
         Assert.SkipUnless(
-            Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 },
-            "No session D-Bus address; run under dbus-run-session.");
+            PrivateBus,
+            "No private session bus; run the gate's integration route under dbus-run-session.");
 
         var store = new FakeConfigStore();
         store.Files["bad0"] = "[Interface]\nBogusKey = 1\n";
@@ -102,8 +102,8 @@ public sealed class DbusIntegrationTests
     public async Task AMalformedBodyIsRefusedAndTheServiceKeepsServing()
     {
         Assert.SkipUnless(
-            Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 },
-            "No session D-Bus address; run under dbus-run-session.");
+            PrivateBus,
+            "No private session bus; run the gate's integration route under dbus-run-session.");
 
         var service = new TunnelService(
             new FakeConfigStore(),
@@ -137,8 +137,8 @@ public sealed class DbusIntegrationTests
     public async Task An_unexpected_status_failure_is_a_typed_error_and_is_logged()
     {
         Assert.SkipUnless(
-            Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 },
-            "No session D-Bus address; run under dbus-run-session.");
+            PrivateBus,
+            "No private session bus; run the gate's integration route under dbus-run-session.");
 
         var store = new FakeConfigStore { ThrowOnList = true };
         var logger = new FakeLogger();
@@ -150,7 +150,7 @@ public sealed class DbusIntegrationTests
             new FakeStateStore(),
             new FakeNetworkManager(),
             "alice",
-            importDirectory: Path.Combine(Path.GetTempPath(), "vpn-manager-dbus-tests"));
+            importDirectory: Path.Combine(Path.GetTempPath(), "vpn-manager-dbus-tests", Guid.NewGuid().ToString("N")));
         await using var dbus = new VpnManagerDbusService(service, store.ConfigDirectory, logger, journal);
         using var lifetime = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         Assert.True(await dbus.TryStartAsync(lifetime.Token));
@@ -168,8 +168,8 @@ public sealed class DbusIntegrationTests
     public async Task A_second_service_does_not_take_the_name()
     {
         Assert.SkipUnless(
-            Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 },
-            "No session D-Bus address; run under dbus-run-session.");
+            PrivateBus,
+            "No private session bus; run the gate's integration route under dbus-run-session.");
 
         await using var first = new VpnManagerDbusService(
             new TunnelService(
@@ -203,8 +203,8 @@ public sealed class DbusIntegrationTests
     public async Task TheServiceNoticesWhenTheSessionBusCloses()
     {
         Assert.SkipUnless(
-            Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 },
-            "No session D-Bus address; run under dbus-run-session.");
+            PrivateBus,
+            "No private session bus; run the gate's integration route under dbus-run-session.");
 
         var dbus = new VpnManagerDbusService(
             new TunnelService(
@@ -229,8 +229,8 @@ public sealed class DbusIntegrationTests
     public async Task TheQueryEndSessionIsAnsweredWithoutClosingTheWindow()
     {
         Assert.SkipUnless(
-            Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 },
-            "No session D-Bus address; run under dbus-run-session.");
+            PrivateBus,
+            "No private session bus; run the gate's integration route under dbus-run-session.");
 
         using var manager = await FakeSessionManager.StartAsync();
         using var watcher = new SessionEndWatcher(FakeSessionManager.ServiceName);
@@ -255,8 +255,8 @@ public sealed class DbusIntegrationTests
     public async Task TheEndSessionClosesTheClientOnceAndACancelKeepsIt()
     {
         Assert.SkipUnless(
-            Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 },
-            "No session D-Bus address; run under dbus-run-session.");
+            PrivateBus,
+            "No private session bus; run the gate's integration route under dbus-run-session.");
 
         using var manager = await FakeSessionManager.StartAsync();
         using var watcher = new SessionEndWatcher(FakeSessionManager.ServiceName);
@@ -294,8 +294,8 @@ public sealed class DbusIntegrationTests
     public async Task TheStopSignalClosesTheClient()
     {
         Assert.SkipUnless(
-            Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 },
-            "No session D-Bus address; run under dbus-run-session.");
+            PrivateBus,
+            "No private session bus; run the gate's integration route under dbus-run-session.");
 
         using var manager = await FakeSessionManager.StartAsync();
         using var watcher = new SessionEndWatcher(FakeSessionManager.ServiceName);
@@ -394,8 +394,8 @@ public sealed class DbusIntegrationTests
     public async Task TheDesktopNotifierSendsTheAppNameTheSummaryAndTheBody()
     {
         Assert.SkipUnless(
-            Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 },
-            "No session D-Bus address; run under dbus-run-session.");
+            PrivateBus,
+            "No private session bus; run the gate's integration route under dbus-run-session.");
 
         using var daemon = await FakeNotifications.StartAsync();
         var notifier = new DesktopNotifier(FakeNotifications.ServiceName);
@@ -497,6 +497,10 @@ public sealed class DbusIntegrationTests
         await process.WaitForExitAsync();
         Assert.True(process.ExitCode == 0, error);
     }
+
+    private static bool PrivateBus =>
+        Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 }
+        && Environment.GetEnvironmentVariable("VPN_MANAGER_TEST_BUS") == "1";
 
     private static async Task<(int ExitCode, string Output, string Error)> RunRawAsync(string typedArgument)
     {

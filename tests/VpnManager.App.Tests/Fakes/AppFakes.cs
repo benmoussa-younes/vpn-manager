@@ -37,7 +37,8 @@ internal static class AppTestData
 
 internal sealed class FakeConfigStore : IWireGuardConfigStore
 {
-    public string ConfigDirectory { get; } = "/tmp/vpn-manager-tests";
+    public string ConfigDirectory { get; } =
+        Path.Combine(Path.GetTempPath(), "vpn-manager-tests", Guid.NewGuid().ToString("N"));
 
     internal Dictionary<string, string> Files { get; } = new(StringComparer.Ordinal);
 
