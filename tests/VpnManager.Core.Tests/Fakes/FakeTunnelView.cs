@@ -124,6 +124,10 @@ internal sealed class FakeTunnelView : ITunnelListView
 
     public event Action? EditorKeyPairRequested;
 
+    public event Action<string>? StateBackupRequested;
+
+    public event Action<string>? StateRestoreRequested;
+
     /// <summary>Raises <see cref="RefreshRequested"/>.</summary>
     internal void RequestRefresh() => RefreshRequested?.Invoke();
 
@@ -169,6 +173,10 @@ internal sealed class FakeTunnelView : ITunnelListView
 
     /// <summary>Raises <see cref="ExportRequested"/>.</summary>
     internal void RequestExport(string path) => ExportRequested?.Invoke(path);
+
+    internal void RequestStateBackup(string path) => StateBackupRequested?.Invoke(path);
+
+    internal void RequestStateRestore(string path) => StateRestoreRequested?.Invoke(path);
 
     /// <summary>Raises <see cref="SaveRequested"/>.</summary>
     internal void RequestSave(EditorInput input) => SaveRequested?.Invoke(input);

@@ -1,13 +1,11 @@
-using VpnManager.Core.Presentation;
 using VpnManager.Core.Runtime;
 using VpnManager.Core.Tests.Fakes;
 
 namespace VpnManager.Core.Tests;
 
 /// <summary>
-/// The rootless reconnect signal: the physical default route read from
-/// <c>/proc/net/route</c>, and the pure decision that turns a change into a
-/// reconnect. The detector never reads <c>wg</c>, which needs root.
+/// The physical default route read from <c>/proc/net/route</c>; the detector
+/// never reads <c>wg</c>, which needs root.
 /// </summary>
 public sealed class ReconnectTests
 {
@@ -52,22 +50,6 @@ public sealed class ReconnectTests
         Assert.False(ProcNetRouteParser.TryReadDefaultRoute("Iface\tDestination\n", out _));
         Assert.False(ProcNetRouteParser.TryReadDefaultRoute(null, out _));
         Assert.False(ProcNetRouteParser.TryReadDefaultRoute(string.Empty, out _));
-    }
-
-    [Theory]
-    [InlineData(null, "wlan0/192.168.1.1", true, true)]
-    [InlineData("wlan0/192.168.1.1", "wlan0/192.168.1.1", true, false)]
-    [InlineData("wlan0/192.168.1.1", "wlan0/192.168.1.254", true, true)]
-    [InlineData("wlan0/192.168.1.1", "wlan0/192.168.1.1", false, false)]
-    [InlineData("wlan0/192.168.1.1", null, true, false)]
-    [InlineData(null, null, true, false)]
-    public void The_policy_reconnects_only_on_a_real_change_while_an_owned_tunnel_is_up(
-        string? previous,
-        string? current,
-        bool ownedTunnelUp,
-        bool expected)
-    {
-        Assert.Equal(expected, ReconnectPolicy.ShouldReconnect(previous, current, ownedTunnelUp));
     }
 
     [Fact]

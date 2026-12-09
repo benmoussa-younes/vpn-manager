@@ -36,10 +36,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
 {
     private static readonly TransferView ZeroTransfer = new("0 B/s", "0 B", "0 B/s", "0 B");
 
-    private static readonly TimeSpan ReconnectBackoff = TimeSpan.FromSeconds(30);
-
     private readonly TimeProvider _timeProvider;
-    private readonly IPhysicalLinkReader? _physicalLink;
     private readonly IRoutingPrerequisiteReader? _routingPrerequisite;
     private TunnelService _service;
     private ProductOperationJournal? _journal;
@@ -49,36 +46,34 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
     private string? _selectedName;
     private IReadOnlyList<TunnelSummary>? _lastSummaries;
     private int _operationsInFlight;
-    private string? _linkKey;
-    private bool _linkKnown;
-    private DateTimeOffset? _lastReconnectAt;
     private readonly Dictionary<string, TransferSample> _transferSamples = new(StringComparer.Ordinal);
     private IConnectivityReader? _connectivity;
     private NetworkConnectivity _lastConnectivity = NetworkConnectivity.Unknown;
     private bool _connectivityKnown;
     private readonly IApplicationLogger? _logger;
+    private readonly IApplicationStateStore? _stateStore;
 
     /// <summary>Initializes the presenter and subscribes it to the view.</summary>
     /// <param name="view">The passive view.</param>
     /// <param name="service">The application operations.</param>
     /// <param name="timeProvider">The clock used to compute transfer rates.</param>
     /// <param name="counterReader">The kernel counter reader, or <see langword="null"/> to leave the transfer at rest.</param>
-    /// <param name="physicalLink">The physical default-link reader, or <see langword="null"/> to disable reconnect.</param>
     /// <param name="routingPrerequisite">The full-tunnel prerequisite reader, or <see langword="null"/> to skip the warning.</param>
     /// <param name="notifier">The desktop notifier, or <see langword="null"/> when there is none.</param>
     /// <param name="journal">The operation journal, or <see langword="null"/> when there is none.</param>
     /// <param name="logger">The application log, or <see langword="null"/> when there is none.</param>
+    /// <param name="stateStore">The application-state store, or <see langword="null"/> to leave backup and restore to the shell.</param>
     public TunnelListPresenter(
         ITunnelListView view,
         TunnelService service,
         TimeProvider? timeProvider = null,
         INetworkCounterReader? counterReader = null,
-        IPhysicalLinkReader? physicalLink = null,
         IRoutingPrerequisiteReader? routingPrerequisite = null,
         INotifier? notifier = null,
         ProductOperationJournal? journal = null,
         IConnectivityReader? connectivity = null,
-        IApplicationLogger? logger = null)
+        IApplicationLogger? logger = null,
+        IApplicationStateStore? stateStore = null)
         : base(view)
     {
         ArgumentNullException.ThrowIfNull(service);
@@ -86,12 +81,12 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         _service = service;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _counterReader = counterReader;
-        _physicalLink = physicalLink;
         _routingPrerequisite = routingPrerequisite;
         _notifier = notifier;
         _connectivity = connectivity;
         _journal = journal;
         _logger = logger;
+        _stateStore = stateStore;
 
         view.RefreshRequested += () => RunGuarded(RefreshAsync);
         view.TunnelSelected += name => RunGuarded(() => SelectAsync(name));
@@ -109,6 +104,8 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         view.EditorKeyPairRequested += () => RunGuarded(GenerateKeyPairAsync);
         view.RenameSubmitted += input => RunGuarded(() => RenameAsync(input));
         view.PolicySubmitted += input => RunGuarded(() => ApplyPolicyAsync(input));
+        view.StateBackupRequested += BackupState;
+        view.StateRestoreRequested += path => RunGuarded(() => RestoreStateAsync(path));
     }
 
     /// <summary>Gets the selected tunnel name, or <see langword="null"/>.</summary>
@@ -120,6 +117,50 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
     public Task? PendingOperation { get; private set; }
 
     private void Journal(string operation, string message) => _ = _journal?.Record(operation, message);
+
+    private void BackupState(string path)
+    {
+        if (_stateStore is null)
+        {
+            return;
+        }
+
+        var exported = _stateStore.Export(path);
+        if (!exported.IsSuccess)
+        {
+            ShowExpectedError(exported.Error, "backup");
+            return;
+        }
+
+        Journal("state.backup", "state backed up");
+        View.ShowToast("State backed up.");
+    }
+
+    private async Task RestoreStateAsync(string path)
+    {
+        if (_stateStore is null)
+        {
+            return;
+        }
+
+        var loaded = _stateStore.LoadFrom(path);
+        if (!loaded.TryGetValue(out var state))
+        {
+            ShowExpectedError(loaded.Error, "restore");
+            return;
+        }
+
+        var saved = _stateStore.Save(state);
+        if (!saved.IsSuccess)
+        {
+            ShowExpectedError(saved.Error, "restore");
+            return;
+        }
+
+        Journal("state.restore", "state restored");
+        View.ShowToast("State restored.");
+        await RefreshAsync().ConfigureAwait(true);
+    }
 
     private void ShowExpectedError(CoreError error, string operation)
     {
@@ -230,77 +271,6 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         View.ShowTunnels(summaries.Select(ToListItem).ToArray(), _selectedName);
         View.SetStatus(summaries.Count == 1 ? "1 tunnel." : $"{summaries.Count} tunnels.");
     }
-
-    /// <summary>
-    /// Re-establishes an owned tunnel after the physical link moved. It reads the
-    /// world-readable default route, acts only on a real change (never on idle
-    /// traffic), never touches a connection the application does not own, and backs
-    /// off so a flapping link cannot loop.
-    /// </summary>
-    /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns><see langword="true"/> when a tunnel was reconnected.</returns>
-    public async Task<bool> ReconnectAsync(CancellationToken cancellationToken = default)
-    {
-        if (_physicalLink is null)
-        {
-            return false;
-        }
-
-        var link = _physicalLink.Read();
-
-        // A default route that points at one of our own interfaces is the tunnel
-        // itself, not the physical link; ignore it so bringing the tunnel up does not
-        // look like a network change.
-        if (link is not null && IsTunnelInterface(link.Interface))
-        {
-            link = null;
-        }
-
-        var key = link?.Key;
-
-        if (!_linkKnown)
-        {
-            _linkKey = key;
-            _linkKnown = true;
-            return false;
-        }
-
-        var previous = _linkKey;
-
-        var owned = _lastSummaries?
-            .Where(row => row.Source == TunnelSource.Configuration && row.State == TunnelState.Up)
-            .ToArray() ?? [];
-
-        if (!ReconnectPolicy.ShouldReconnect(previous, key, owned.Length > 0))
-        {
-            _linkKey = key;
-            return false;
-        }
-
-        var now = _timeProvider.GetUtcNow();
-        if (_lastReconnectAt is { } last && now - last < ReconnectBackoff)
-        {
-            // Keep the previous key so the change is retried once the backoff ends.
-            return false;
-        }
-
-        _linkKey = key;
-        _lastReconnectAt = now;
-
-        foreach (var row in owned)
-        {
-            _ = await _service.StopAsync(row.Name, cancellationToken).ConfigureAwait(true);
-            _ = await _service.StartAsync(row.Name, cancellationToken).ConfigureAwait(true);
-        }
-
-        Journal("link.reconnect", "reconnected after a network change");
-        await RefreshAsync().ConfigureAwait(true);
-        return true;
-    }
-
-    private bool IsTunnelInterface(string interfaceName) =>
-        _lastSummaries is not null
-        && _lastSummaries.Any(row => string.Equals(_service.ResolveInterfaceName(row.Name), interfaceName, StringComparison.Ordinal));
 
     /// <summary>Records the operator's selection and resets the transfer display.</summary>
     /// <param name="name">The tunnel name.</param>

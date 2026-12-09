@@ -65,6 +65,12 @@ public interface ITunnelListView : IView
     /// <summary>The operator asked to generate a key pair for the editor.</summary>
     event Action EditorKeyPairRequested;
 
+    /// <summary>The operator chose a destination for the application state.</summary>
+    event Action<string> StateBackupRequested;
+
+    /// <summary>The operator chose a state document to restore.</summary>
+    event Action<string> StateRestoreRequested;
+
     /// <summary>Replaces the tunnel list.</summary>
     /// <param name="tunnels">The rows.</param>
     /// <param name="selectedName">The tunnel to keep selected, or <see langword="null"/>.</param>

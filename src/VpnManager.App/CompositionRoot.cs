@@ -58,7 +58,6 @@ public sealed class CompositionRoot
         CommandRunner = new WireGuardCommandRunner(ProcessRunner);
         Runtime = new WireGuardRuntimeInspector(CommandRunner);
         CounterReader = new SysfsNetworkCounterReader(FileSystem);
-        PhysicalLink = new ProcNetRoutePhysicalLinkReader(FileSystem);
         RoutingPrerequisite = new ProcRoutingPrerequisiteReader(FileSystem);
         NetworkManager = new NmcliNetworkManagerConnections(ProcessRunner);
         DnsState = new ResolvectlDnsStateReader(ProcessRunner);
@@ -99,9 +98,6 @@ public sealed class CompositionRoot
 
     /// <summary>Gets the kernel counter reader.</summary>
     public INetworkCounterReader CounterReader { get; }
-
-    /// <summary>Gets the physical default-link reader.</summary>
-    public IPhysicalLinkReader PhysicalLink { get; }
 
     /// <summary>Gets the full-tunnel prerequisite reader.</summary>
     public IRoutingPrerequisiteReader RoutingPrerequisite { get; }
