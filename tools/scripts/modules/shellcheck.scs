@@ -1,6 +1,5 @@
 # SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
-# shellcheck — the shell linter shared by the shellcheck route.
 
 import "./repo.scs" as repo
 
