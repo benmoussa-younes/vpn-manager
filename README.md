@@ -25,9 +25,9 @@ action goes through the fixed polkit helper.
 - Connects and disconnects through `nmcli`, as the operator, one tunnel at a
   time.
 - Puts Export, Delete, Connect, Cancel and Save in one row at the top of the
-  pane. The window subtitle and the sidebar row carry the tunnel name and its
-  state; the pane carries the live bandwidth of the selected tunnel. `--status`
-  reports the policy and the DNS containment; `--diagnostics` reports the IPv6
+  pane. The window subtitle carries the tunnel name, the sidebar row its state,
+  and the pane the live bandwidth of the selected tunnel. `--status` reports the
+  policy and the DNS containment; `--diagnostics` reports the IPv6
   classification, the prerequisite and the store.
 - Connects and disconnects from the selected profile's pane. Network loss and
   the automatic reconnection are desktop notifications; a manual action shows a

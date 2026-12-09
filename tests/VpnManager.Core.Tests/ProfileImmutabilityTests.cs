@@ -142,44 +142,15 @@ public sealed class ProfileImmutabilityTests
     }
 
     [Fact]
-    public void Importing_a_profile_whose_address_uses_another_prefix_is_refused()
-    {
-        var (service, store) = Build("created");
-        store.External["/tmp/wg1.conf"] = TestData.SampleConfigText.Replace(
-            "10.10.0.11/32",
-            "10.10.0.11/24",
-            StringComparison.Ordinal);
-
-        var imported = service.Import("wg1", "/tmp/wg1.conf");
-
-        Assert.True(imported.IsFailure);
-        Assert.Equal(WireGuardErrorCodes.ConfigExists, imported.Error.Code);
-    }
-
-    [Fact]
-    public void Importing_a_profile_whose_address_is_already_used_is_refused()
+    public void Importing_a_second_profile_on_the_same_address_is_allowed()
     {
         var (service, store) = Build("created");
         store.External["/tmp/wg1.conf"] = TestData.SampleConfigText;
 
         var imported = service.Import("wg1", "/tmp/wg1.conf");
 
-        Assert.True(imported.IsFailure);
-        Assert.Equal(WireGuardErrorCodes.ConfigExists, imported.Error.Code);
-    }
-
-    [Fact]
-    public void Importing_a_profile_with_a_distinct_address_is_allowed()
-    {
-        var (service, store) = Build("created");
-        store.External["/tmp/wg1.conf"] = TestData.SampleConfigText.Replace(
-            "10.10.0.11/32",
-            "10.10.0.12/32",
-            StringComparison.Ordinal);
-
-        var imported = service.Import("wg1", "/tmp/wg1.conf");
-
         Assert.True(imported.IsSuccess);
+        Assert.True(store.Files.ContainsKey("wg1"));
     }
 
     [Fact]

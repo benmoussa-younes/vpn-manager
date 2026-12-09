@@ -1148,14 +1148,6 @@ public sealed class TunnelService
                 $"A configuration for '{name}' already exists; choose another name or edit it instead."));
         }
 
-        var collision = FindAddressCollision(value);
-        if (collision is not null)
-        {
-            return Result<string>.Failure(WireGuardErrors.Configuration(
-                WireGuardErrorCodes.ConfigExists,
-                $"'{name}' uses {collision.Value.Address}, already used by '{collision.Value.Name}'; only one profile per tunnel address can be up."));
-        }
-
         var written = _store.Write(value.Name, WireGuardConfigWriter.Write(value));
         if (written.IsSuccess)
         {
@@ -1163,43 +1155,6 @@ public sealed class TunnelService
         }
 
         return written;
-    }
-
-    private static string AddressPart(string address) => address.Split('/', 2)[0];
-
-    private (string Address, string Name)? FindAddressCollision(TunnelConfiguration candidate)
-    {
-        var configured = _store.ListTunnelNames();
-        if (!configured.TryGetValue(out var names))
-        {
-            return null;
-        }
-
-        var wanted = candidate.Interface.Addresses.Select(AddressPart).ToHashSet(StringComparer.Ordinal);
-        foreach (var other in names)
-        {
-            if (string.Equals(other, candidate.Name, StringComparison.Ordinal))
-            {
-                continue;
-            }
-
-            var read = _store.Read(other);
-            if (!read.TryGetValue(out var text)
-                || !WireGuardConfigParser.Parse(other, text).TryGetValue(out var configuration))
-            {
-                continue;
-            }
-
-            foreach (var address in configuration.Interface.Addresses)
-            {
-                if (wanted.Contains(AddressPart(address)))
-                {
-                    return (address, other);
-                }
-            }
-        }
-
-        return null;
     }
 
     public Result<string> RemoveSourceFile(string sourcePath)
