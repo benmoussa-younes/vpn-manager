@@ -87,7 +87,7 @@ cannot change what this repository builds.
 
 ## Repository facts
 
-- Product version `0.1.0`; licence `GPL-3.0-or-later`; documentation
+- Product version `0.1.1`; licence `GPL-3.0-or-later`; documentation
   `CC-BY-SA-4.0`.
 - Core pin `v0.4.1`; the desktop id is `vpn-manager`; the XDG namespace is
   `benmoussa/vpn-manager`. The session D-Bus service and polkit actions use
