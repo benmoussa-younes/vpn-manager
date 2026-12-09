@@ -73,6 +73,10 @@ public interface ITunnelListView : IView
 
     Task<ImportChoice?> ConfirmImportAsync(ImportDefaults defaults, CancellationToken cancellationToken = default);
 
+    void ShowDnsLeakWarning(string? message);
+
+    Task<bool> ConfirmDnsLeakAsync(string message, CancellationToken cancellationToken = default);
+
     void ShowWindow();
 
     void RestoreSelection(string name);

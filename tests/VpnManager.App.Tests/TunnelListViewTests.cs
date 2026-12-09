@@ -53,6 +53,26 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
+    public async Task A_dns_leak_warning_is_a_persistent_banner()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+
+            view.ShowDnsLeakWarning("The tunnel carries every packet, but the resolver stays outside it.");
+
+            var banner = Assert.Single(host.NotificationsService.Banners);
+            Assert.Equal(MessageSeverity.Warning, banner.Severity);
+
+            view.ShowDnsLeakWarning(null);
+
+            Assert.Empty(host.NotificationsService.Banners);
+        });
+    }
+
+    [Fact]
     public async Task The_sidebar_actions_are_icons_with_a_tooltip_and_a_name()
     {
         await HeadlessTestSession.RunAsync(() =>

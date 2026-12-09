@@ -318,7 +318,7 @@ public sealed class TunnelService
 
         var reconciled = configuredNames
             .Select(name => state.Tunnels.FirstOrDefault(entry => entry.Scope == _scope && string.Equals(entry.Name, name, StringComparison.Ordinal))
-                ?? new TunnelStateEntry { Name = name, Scope = _scope, Source = "unknown" })
+                ?? CreateEntry(name))
             .Select(entry => entry with { Verified = true })
             .OrderBy(entry => entry.Name, StringComparer.Ordinal)
             .ToArray();
@@ -331,6 +331,14 @@ public sealed class TunnelService
 
         _ = _stateStore.Save(state with { Tunnels = next });
     }
+
+    private TunnelStateEntry CreateEntry(string name) => new()
+    {
+        Name = name,
+        Scope = _scope,
+        Source = "unknown",
+        DnsMode = DeriveDnsMode(name),
+    };
 
     private void Remember(TunnelConfiguration configuration, string source)
     {
@@ -350,7 +358,7 @@ public sealed class TunnelService
             UpdatedAt = DateTimeOffset.UtcNow,
             Verified = true,
             AutoReconnect = existing?.AutoReconnect ?? true,
-            DnsMode = existing?.DnsMode ?? NetworkManagerDnsMode.Profile,
+            DnsMode = existing?.DnsMode ?? PolicyDefaults.DnsMode(configuration),
             DnsSearchDomains = existing?.DnsSearchDomains ?? [],
         };
 
@@ -716,8 +724,43 @@ public sealed class TunnelService
 
         var entry = KnownTunnels().GetValueOrDefault(name);
         return entry is null
-            ? TunnelPolicy.Default
+            ? new TunnelPolicy(AutoReconnect: true, DeriveDnsMode(name), [])
             : new TunnelPolicy(entry.AutoReconnect, entry.DnsMode, entry.DnsSearchDomains);
+    }
+
+    public TunnelPolicy GetPolicy(string name, TunnelConfiguration configuration)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+        ArgumentNullException.ThrowIfNull(configuration);
+
+        var entry = KnownTunnels().GetValueOrDefault(name);
+        return entry is null
+            ? new TunnelPolicy(AutoReconnect: true, PolicyDefaults.DnsMode(configuration), [])
+            : new TunnelPolicy(entry.AutoReconnect, entry.DnsMode, entry.DnsSearchDomains);
+    }
+
+    public Result<TunnelRoutingMode> RoutingMode(string name)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(name);
+
+        var read = _store.Read(name);
+        if (!read.TryGetValue(out var text))
+        {
+            return Result<TunnelRoutingMode>.Failure(read.Error);
+        }
+
+        var parsed = WireGuardConfigParser.Parse(name, text);
+        return parsed.TryGetValue(out var configuration)
+            ? Result<TunnelRoutingMode>.Success(RoutingModeConvergence.Detect(configuration))
+            : Result<TunnelRoutingMode>.Failure(parsed.Error);
+    }
+
+    private NetworkManagerDnsMode DeriveDnsMode(string name)
+    {
+        var read = _store.Read(name);
+        return read.TryGetValue(out var text) && WireGuardConfigParser.Parse(name, text).TryGetValue(out var configuration)
+            ? PolicyDefaults.DnsMode(configuration)
+            : NetworkManagerDnsMode.Profile;
     }
 
     public async Task<Result<TunnelPolicy>> SetPolicyAsync(

@@ -262,11 +262,20 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
             View.HideEditor();
             View.HideRename();
             View.HidePolicy();
+            View.ShowDnsLeakWarning(null);
             return;
         }
 
-        await BeginEditAsync(name).ConfigureAwait(true);
-        var policy = _service.GetPolicy(name);
+        var loaded = await BeginEditAsync(name).ConfigureAwait(true);
+        if (!loaded.TryGetValue(out var configuration))
+        {
+            View.ShowDnsLeakWarning(null);
+            return;
+        }
+
+        var policy = _service.GetPolicy(name, configuration);
+        var mode = RoutingModeConvergence.Detect(configuration);
+        View.ShowDnsLeakWarning(DnsLeakDetector.Detect(mode, policy.DnsMode)?.Message);
         View.ShowRename(new TunnelRenameSnapshot(name, summary.DisplayName ?? name));
         View.ShowPolicy(new TunnelPolicySnapshot(name, policy.AutoReconnect, policy.DnsMode, policy.SearchDomains));
     }
@@ -369,13 +378,13 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         View.SetStatus("New tunnel: fill in the fields and save.");
     }
 
-    public async Task BeginEditAsync(string name)
+    public async Task<Result<TunnelConfiguration>> BeginEditAsync(string name)
     {
         var loaded = await Task.Run(() => _service.LoadConfiguration(name)).ConfigureAwait(true);
         if (!loaded.TryGetValue(out var configuration))
         {
             ShowExpectedError(loaded.Error, "select");
-            return;
+            return loaded;
         }
 
         var session = new EditorSession
@@ -413,6 +422,8 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
                 View.UpdateEditorKeys(true, derived);
             }
         }
+
+        return loaded;
     }
 
     public async Task BeginCreateFromTextAsync(string profileText)
@@ -569,6 +580,18 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
     {
         ArgumentNullException.ThrowIfNull(input);
 
+        var detected = _service.RoutingMode(input.Name);
+        TunnelRoutingMode? routing = detected.TryGetValue(out var mode) ? mode : null;
+
+        if (routing is { } known)
+        {
+            var warning = DnsLeakDetector.Detect(known, input.DnsMode);
+            if (warning is not null && !await View.ConfirmDnsLeakAsync(warning.Message).ConfigureAwait(true))
+            {
+                return;
+            }
+        }
+
         var saved = await _service
             .SetPolicyAsync(input.Name, new TunnelPolicy(input.AutoReconnect, input.DnsMode, input.SearchDomains))
             .ConfigureAwait(true);
@@ -579,6 +602,9 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         }
 
         View.SetError(null);
+        View.ShowDnsLeakWarning(routing is { } applied
+            ? DnsLeakDetector.Detect(applied, input.DnsMode)?.Message
+            : null);
         Journal("tunnel.policy", $"policy {input.Name} dns={input.DnsMode} reconnect={input.AutoReconnect}");
     }
 

@@ -58,6 +58,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
     private IReadOnlyDictionary<string, TransferView> _transfers = new Dictionary<string, TransferView>(StringComparer.Ordinal);
     private string? _selectedName;
     private string _status = string.Empty;
+    private string? _notice;
     private bool _suspendSelection;
     private bool _readOnly;
     private bool _busy;
@@ -395,6 +396,14 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         {
             _host.Notifications.Banner(ReadOnlyMessage, MessageSeverity.Warning);
         }
+        else if (_notice is { } notice)
+        {
+            _host.Notifications.Banner(notice, MessageSeverity.Warning);
+        }
+        else
+        {
+            _host.Notifications.DismissBanner();
+        }
 
         var subtitle = _readOnly
             ? ReadOnlyMessage
@@ -696,6 +705,33 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
             cancellationToken).ConfigureAwait(true);
 
         return new ImportChoice(tunnelName.Trim(), displayName.Trim(), removal == ConfirmResult.Accept);
+    }
+
+    public void ShowDnsLeakWarning(string? message)
+    {
+        _notice = message;
+        Publish();
+    }
+
+    public async Task<bool> ConfirmDnsLeakAsync(string message, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(message);
+
+        var host = _host;
+        if (host is null)
+        {
+            return false;
+        }
+
+        var result = await host.Dialogs.ConfirmAsync(
+            new ConfirmRequest(
+                "Apply a DNS mode that can leak?",
+                message,
+                "Apply anyway",
+                CancelLabel: "Cancel"),
+            cancellationToken).ConfigureAwait(true);
+
+        return result == ConfirmResult.Accept;
     }
 
     private static Button IconButton(string iconKey, string name)

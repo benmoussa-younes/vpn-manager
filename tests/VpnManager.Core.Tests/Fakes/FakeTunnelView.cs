@@ -74,6 +74,20 @@ internal sealed class FakeTunnelView : ITunnelListView
             : ImportAnswer ?? new ImportChoice(defaults.TunnelName, defaults.DisplayName, false));
     }
 
+    internal List<string?> DnsLeakWarnings { get; } = [];
+
+    internal bool DnsLeakAnswer { get; set; } = true;
+
+    internal int DnsLeakConfirms { get; private set; }
+
+    public void ShowDnsLeakWarning(string? message) => DnsLeakWarnings.Add(message);
+
+    public Task<bool> ConfirmDnsLeakAsync(string message, CancellationToken cancellationToken = default)
+    {
+        DnsLeakConfirms++;
+        return Task.FromResult(DnsLeakAnswer);
+    }
+
 
     internal bool WindowShown { get; private set; }
 
