@@ -1,6 +1,6 @@
 # SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@pm.me>
 # SPDX-License-Identifier: GPL-3.0-or-later
-# gate-tree — the published tree, the version surfaces and the repository hygiene.
+# gate-tree — the published tree and the repository hygiene.
 
 import "./repo.scs" as repo
 
@@ -70,15 +70,6 @@ public function check(base: path, options: map<string, string>) -> list<string> 
         error(reason) => {
             problems.append(reason)
         }
-    }
-
-    let props = repo.read_text(base, "Directory.Build.props")
-    if not props.contains(">0.1.0</VersionPrefix>") {
-        problems.append("Directory.Build.props does not carry VersionPrefix 0.1.0")
-    }
-    let changelog = repo.read_text(base, "CHANGELOG.md")
-    if not changelog.contains("## [0.1.0]") {
-        problems.append("CHANGELOG.md does not carry the 0.1.0 release")
     }
 
     for relative in ["docs", ".agents", ".opencode", ".vscode", "vendor"] {

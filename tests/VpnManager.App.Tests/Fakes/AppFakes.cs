@@ -37,16 +37,32 @@ internal static class AppTestData
 
 internal sealed class FakeConfigStore : IWireGuardConfigStore
 {
-    public string ConfigDirectory { get; } = "/tmp/vpn-manager-tests";
+    public string ConfigDirectory { get; } =
+        Path.Combine(Path.GetTempPath(), "vpn-manager-tests", Guid.NewGuid().ToString("N"));
 
     internal Dictionary<string, string> Files { get; } = new(StringComparer.Ordinal);
 
     internal List<(string Name, string Content)> Writes { get; } = [];
 
+    /// <summary>When set, the profile listing fails with this error.</summary>
+    internal CoreError? ListError { get; set; }
+
+    /// <summary>When set, the profile listing throws instead of returning a result.</summary>
+    internal bool ThrowOnList { get; set; }
+
     public string GetConfigPath(string tunnelName) => Path.Combine(ConfigDirectory, string.Concat(tunnelName, ".conf"));
 
-    public Result<IReadOnlyList<string>> ListTunnelNames() =>
-        Result<IReadOnlyList<string>>.Success(Files.Keys.OrderBy(name => name, StringComparer.Ordinal).ToArray());
+    public Result<IReadOnlyList<string>> ListTunnelNames()
+    {
+        if (ThrowOnList)
+        {
+            throw new InvalidOperationException("simulated profile listing failure");
+        }
+
+        return ListError is null
+            ? Result<IReadOnlyList<string>>.Success(Files.Keys.OrderBy(name => name, StringComparer.Ordinal).ToArray())
+            : Result<IReadOnlyList<string>>.Failure(ListError);
+    }
 
     public Result<bool> Exists(string tunnelName) => Result<bool>.Success(Files.ContainsKey(tunnelName));
 
@@ -85,8 +101,13 @@ internal sealed class FakeRuntimeInspector : IWireGuardRuntimeInspector
 
     internal Dictionary<string, WireGuardInterface> Interfaces { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>When set, the interface listing fails with this error.</summary>
+    internal CoreError? NamesError { get; set; }
+
     public Task<Result<IReadOnlyList<string>>> ListInterfaceNamesAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(Result<IReadOnlyList<string>>.Success(InterfaceNames.ToArray()));
+        Task.FromResult(NamesError is null
+            ? Result<IReadOnlyList<string>>.Success(InterfaceNames.ToArray())
+            : Result<IReadOnlyList<string>>.Failure(NamesError));
 
     public Task<Result<IReadOnlyList<WireGuardInterface>>> ListInterfacesAsync(CancellationToken cancellationToken = default) =>
         Task.FromResult(Result<IReadOnlyList<WireGuardInterface>>.Success(Interfaces.Values.ToArray()));
@@ -234,6 +255,17 @@ internal sealed class FakeLogger : IApplicationLogger
 
     public void Dispose()
     {
+    }
+}
+
+internal sealed class FakeOperationJournal : VpnManager.Core.State.IOperationJournal
+{
+    internal List<(string Operation, string Message)> Entries { get; } = [];
+
+    public Result<string> Record(string operation, string message)
+    {
+        Entries.Add((operation, message));
+        return Result<string>.Success(string.Empty);
     }
 }
 

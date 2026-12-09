@@ -90,6 +90,7 @@ internal sealed class DesktopNotifier : INotifier
         catch (Exception exception) when (exception is DBusExceptionBase or IOException or SocketException or InvalidOperationException)
         {
             connection.Dispose();
+            _logger?.Log(LogLevel.Warning, string.Concat("desktop notification connection failed: ", exception.GetType().Name));
             return null;
         }
     }

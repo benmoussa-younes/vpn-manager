@@ -1,6 +1,8 @@
 using System.Runtime.InteropServices;
 using Avalonia;
+using Core.Diagnostics;
 using Core.Platform.Linux;
+using Core.Security;
 using Core.UI.Hosting;
 using VpnManager.App.Cli;
 using VpnManager.App.Diagnostics;
@@ -230,7 +232,9 @@ internal static class Program
                 LaunchOptions.IsReadOnly(arguments));
             service = new VpnManagerDbusService(
                 root.Service,
-                root.Store.ConfigDirectory);
+                root.Store.ConfigDirectory,
+                root.Logger,
+                root.Journal);
             if (!await service.TryStartAsync(stopping.Token).ConfigureAwait(false))
             {
                 Console.Error.WriteLine($"vpn-manager: {VpnManagerDbusService.ServiceName} is already owned by another process.");
@@ -256,7 +260,9 @@ internal static class Program
         }
         catch (Exception exception)
         {
-            Console.Error.WriteLine($"vpn-manager: D-Bus service failed: {exception.GetType().Name}");
+            host.Logger.Log(LogLevel.Error, SecretRedaction.Scrub($"dbus service: {exception.GetType().Name}: {exception.Message}"));
+            host.CrashLog.Write(exception, "dbus");
+            Console.Error.WriteLine("vpn-manager: the D-Bus service failed unexpectedly.");
             return 1;
         }
         finally
@@ -292,8 +298,17 @@ internal static class Program
                 root.Service,
                 root.Store.ConfigDirectory,
                 new PkexecRootActionService(root.ProcessRunner),
-                readOnly: LaunchOptions.IsReadOnly(arguments));
+                readOnly: LaunchOptions.IsReadOnly(arguments),
+                logger: root.Logger,
+                journal: root.Journal);
             return runner.RunAsync(options, Console.Out, Console.Error).GetAwaiter().GetResult();
+        }
+        catch (Exception exception)
+        {
+            host.Logger.Log(LogLevel.Error, SecretRedaction.Scrub($"cli: {exception.GetType().Name}: {exception.Message}"));
+            host.CrashLog.Write(exception, "cli");
+            Console.Error.WriteLine("vpn-manager: the command failed unexpectedly.");
+            return 1;
         }
         finally
         {
@@ -318,6 +333,13 @@ internal static class Program
                 ResolveConfigDirectory(host, arguments),
                 readOnly: true);
             return DiagnosticsCommand.RunAsync(Console.Out, root).GetAwaiter().GetResult();
+        }
+        catch (Exception exception)
+        {
+            host.Logger.Log(LogLevel.Error, SecretRedaction.Scrub($"diagnostics: {exception.GetType().Name}: {exception.Message}"));
+            host.CrashLog.Write(exception, "diagnostics");
+            Console.Error.WriteLine("vpn-manager: diagnostics failed unexpectedly.");
+            return 1;
         }
         finally
         {

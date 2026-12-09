@@ -9,7 +9,6 @@ using Core.Mvp.Composition;
 using Core.Mvp.Presentation;
 using Core.Mvp.Services;
 using Core.Mvp.Views;
-using Core.Diagnostics;
 using Core.Results;
 using VpnManager.App.Controls;
 using VpnManager.Core.Model;
@@ -58,7 +57,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
     private readonly StackPanel _rightColumn;
     private bool _wideLayout = true;
     private readonly List<string> _rowNames = [];
-    private readonly Dictionary<string, string> _tunnelStates = new(StringComparer.Ordinal);
     private readonly Dictionary<string, (TextBlock Down, TextBlock Up)> _rowTransfers = new(StringComparer.Ordinal);
     private IApplicationHost? _host;
     private IFilePicker? _picker;
@@ -95,13 +93,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         _editor.KeyPairRequested += () => EditorKeyPairRequested?.Invoke();
         _editor.Changed += () => MarkDirty(true);
         _editor.IsVisible = false;
-        _policyView.Changed += () =>
-        {
-            if (!_readOnly)
-            {
-                PolicySubmitted?.Invoke(_policyView.ReadInput());
-            }
-        };
+        _policyView.Changed += () => PolicySubmitted?.Invoke(_policyView.ReadInput());
         _policyView.IsVisible = false;
 
         _displayName.LostFocus += (_, _) => CommitDisplayName();
@@ -279,10 +271,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
     public event Action<TunnelPolicyInput>? PolicySubmitted;
 
     /// <inheritdoc />
-    public event Action<string>? StartRequested;
-
-    /// <inheritdoc />
-    public event Action<string>? StopRequested;
+    public event Action<string>? ToggleRequested;
 
     /// <inheritdoc />
     public event Action<string>? ImportRequested;
@@ -369,9 +358,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         Publish();
     }
 
-    /// <summary>Gets or sets the diagnostic log, when the shell provides one.</summary>
-    internal IApplicationLogger? Logger { get; set; }
-
     /// <summary>
     /// Routes a shell command id (toolbar or primary menu) to the intent it
     /// names. The shell raises ids; the content maps them to the semantic events.
@@ -380,13 +366,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
     public void HandleCommand(string id)
     {
         ArgumentNullException.ThrowIfNull(id);
-
-        if (_readOnly &&
-            id is "toggle" or "new" or "delete" or "paste" or "import" or "restore")
-        {
-            SetError(ReadOnlyMessage);
-            return;
-        }
 
         // The editor page publishes its own commands; when it is open, it owns them.
         if (id.StartsWith("editor.", StringComparison.Ordinal))
@@ -491,13 +470,11 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         {
             _tunnelList.Items.Clear();
             _rowNames.Clear();
-            _tunnelStates.Clear();
             _rowTransfers.Clear();
 
             foreach (var tunnel in tunnels)
             {
                 _rowNames.Add(tunnel.Name);
-                _tunnelStates[tunnel.Name] = tunnel.State;
                 _tunnelList.Items.Add(BuildTunnelRow(tunnel));
             }
 
@@ -631,9 +608,14 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         _policyView.IsVisible = false;
     }
 
+    internal List<string> EditorErrors { get; } = [];
+
     /// <inheritdoc />
-    public void SetEditorError(string fieldKey, string message) =>
+    public void SetEditorError(string fieldKey, string message)
+    {
+        EditorErrors.Add($"{fieldKey}|{message}");
         _editor?.SetEditorError(fieldKey, message);
+    }
 
     /// <inheritdoc />
     public void SetStatus(string message)
@@ -666,9 +648,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
             return;
         }
 
-        // Errors are transient toasts in the corner, not a persistent banner, so
-        // the diagnostic log is where a failure stays readable after the toast.
-        Logger?.Log(LogLevel.Warning, message);
         _host.Notifications.Toast(message, MessageSeverity.Error);
     }
 
@@ -686,6 +665,46 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         _busy = busy;
         BusyChanged?.Invoke(busy);
         Publish();
+    }
+
+    /// <inheritdoc />
+    public void RestoreSelection(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+
+        var index = _rowNames.IndexOf(name);
+        if (index < 0)
+        {
+            return;
+        }
+
+        _suspendSelection = true;
+        _tunnelList.SelectedIndex = index;
+        _suspendSelection = false;
+        _selectedName = name;
+        UpdatePaneHeader();
+    }
+
+    /// <inheritdoc />
+    public bool IsDirty => _dirty;
+
+    /// <inheritdoc />
+    public async Task<SavePromptChoice> ConfirmSaveAsync(string tunnelName, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(tunnelName);
+
+        if (_host is null)
+        {
+            return SavePromptChoice.Discard;
+        }
+
+        var choice = await _host.Dialogs.ConfirmSaveAsync(tunnelName, cancellationToken).ConfigureAwait(true);
+        if (choice == SavePromptChoice.Save)
+        {
+            _editor?.HandleCommand("editor.save");
+        }
+
+        return choice;
     }
 
     /// <inheritdoc />
@@ -836,11 +855,11 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         return row;
     }
 
-    private async void OnTunnelSelectionChanged(object? sender, SelectionChangedEventArgs e)
+    private void OnTunnelSelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         try
         {
-            await HandleSelectionChangeAsync().ConfigureAwait(true);
+            HandleSelectionChange();
         }
         catch (Exception exception)
         {
@@ -848,7 +867,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         }
     }
 
-    private async Task HandleSelectionChangeAsync()
+    private void HandleSelectionChange()
     {
         if (_suspendSelection)
         {
@@ -860,27 +879,6 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         {
             UpdatePaneHeader();
             return;
-        }
-
-        if (_dirty && newName is not null && _selectedName is not null && _host is not null)
-        {
-            var previous = _selectedName;
-            var previousIndex = _rowNames.IndexOf(previous);
-            var choice = await _host.Dialogs.ConfirmSaveAsync(previous).ConfigureAwait(true);
-            if (choice == SavePromptChoice.Save)
-            {
-                _editor.HandleCommand("editor.save");
-                RestoreSelection(previousIndex);
-                return;
-            }
-
-            if (choice == SavePromptChoice.Cancel)
-            {
-                RestoreSelection(previousIndex);
-                return;
-            }
-
-            MarkDirty(false);
         }
 
         _selectedName = newName;
@@ -896,7 +894,8 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
 
     private void OnDragOver(object? sender, DragEventArgs e)
     {
-        e.DragEffects = e.DataTransfer.TryGetFiles()?.Any(IsProfile) == true ? DragDropEffects.Copy : DragDropEffects.None;
+        var files = e.DataTransfer.TryGetFiles();
+        e.DragEffects = files is { Length: > 0 } ? DragDropEffects.Copy : DragDropEffects.None;
         e.Handled = true;
     }
 
@@ -912,16 +911,13 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         HandleDrop(paths);
     }
 
-    private static bool IsProfile(IStorageItem item) =>
-        item.Name.EndsWith(".conf", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>Imports each dropped profile path; anything but a <c>.conf</c> is ignored.</summary>
+    /// <summary>Imports each dropped path; the profile parser validates the content.</summary>
     /// <param name="paths">The dropped file paths.</param>
     internal void HandleDrop(IReadOnlyList<string> paths)
     {
         ArgumentNullException.ThrowIfNull(paths);
 
-        foreach (var path in paths.Where(path => path.EndsWith(".conf", StringComparison.OrdinalIgnoreCase)))
+        foreach (var path in paths)
         {
             ImportRequested?.Invoke(path);
         }
@@ -972,34 +968,16 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         RenameSubmitted?.Invoke(new TunnelRenameInput(_selectedName, _displayName.Text ?? string.Empty));
     }
 
-    private void RestoreSelection(int index)
-    {
-        _suspendSelection = true;
-        _tunnelList.SelectedIndex = index;
-        _suspendSelection = false;
-    }
 
     private void ToggleSelectedTunnel()
     {
-        if (CurrentSelection() is not { } name)
+        if (CurrentSelection() is { } name)
         {
-            SetError("Select a tunnel first.");
+            ToggleRequested?.Invoke(name);
             return;
         }
 
-        if (string.Equals(SelectedState(), "Up", StringComparison.Ordinal))
-        {
-            StopRequested?.Invoke(name);
-            return;
-        }
-
-        StartRequested?.Invoke(name);
-    }
-
-    private string? SelectedState()
-    {
-        var name = CurrentSelection();
-        return name is not null && _tunnelStates.TryGetValue(name, out var state) ? state : null;
+        SetError("Select a tunnel first.");
     }
 
     private string? CurrentSelection()
@@ -1050,7 +1028,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
     {
         try
         {
-            if (await PickSaveAsync("Back up the application state", "vpn-manager-state.json", ".json").ConfigureAwait(true) is { } path)
+            if (await PickSaveAsync("Back up the application state", "vpn-manager-state.json").ConfigureAwait(true) is { } path)
             {
                 StateBackupRequested?.Invoke(path);
             }
@@ -1065,7 +1043,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
     {
         try
         {
-            if (await PickOpenAsync("Restore the application state", ".json").ConfigureAwait(true) is { } path)
+            if (await PickOpenAsync("Restore the application state").ConfigureAwait(true) is { } path)
             {
                 StateRestoreRequested?.Invoke(path);
             }
@@ -1099,7 +1077,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
     {
         try
         {
-            if (await PickOpenAsync("Import a WireGuard configuration", ".conf").ConfigureAwait(true) is { } path)
+            if (await PickOpenAsync("Import a WireGuard configuration").ConfigureAwait(true) is { } path)
             {
                 ImportRequested?.Invoke(path);
             }
@@ -1110,17 +1088,15 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
         }
     }
 
-    private async Task<string?> PickOpenAsync(string title, string extension)
+    private async Task<string?> PickOpenAsync(string title)
     {
-        var filters = new[] { new FileTypeFilter(extension, [string.Concat("*", extension)]) };
-        var files = await Picker.OpenFilesAsync(new FilePickerOptions(title, false, filters)).ConfigureAwait(true);
+        var files = await Picker.OpenFilesAsync(new FilePickerOptions(title, false, [])).ConfigureAwait(true);
         return files.Count > 0 ? files[0] : null;
     }
 
-    private async Task<string?> PickSaveAsync(string title, string suggestedFileName, string extension)
+    private async Task<string?> PickSaveAsync(string title, string suggestedFileName)
     {
-        var filters = new[] { new FileTypeFilter(extension, [string.Concat("*", extension)]) };
-        return await Picker.SaveFileAsync(new SaveFilePickerOptions(title, suggestedFileName, filters)).ConfigureAwait(true);
+        return await Picker.SaveFileAsync(new SaveFilePickerOptions(title, suggestedFileName, [])).ConfigureAwait(true);
     }
 
     private async Task<string?> ReadClipboardTextAsync() =>
@@ -1136,7 +1112,7 @@ public sealed class TunnelListView : UserControl, ITunnelListView, IBusyView
 
         try
         {
-            if (await PickSaveAsync("Export the WireGuard configuration", string.Concat(name, ".conf"), ".conf").ConfigureAwait(true) is { } path)
+            if (await PickSaveAsync("Export the WireGuard configuration", string.Concat(name, ".conf")).ConfigureAwait(true) is { } path)
             {
                 ExportRequested?.Invoke(path);
             }

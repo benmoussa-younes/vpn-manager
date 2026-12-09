@@ -1,3 +1,4 @@
+using Core.Results;
 using VpnManager.Core.Model;
 using VpnManager.Core.NetworkManager;
 using VpnManager.Core.Presentation;
@@ -73,6 +74,49 @@ public sealed class QuitFlowTests
         Assert.True(close);
         Assert.Empty(view.CloseConfirmations);
         Assert.False(view.WindowShown);
+    }
+
+    [Fact]
+    public async Task A_failed_list_keeps_the_window_open_on_close()
+    {
+        var view = new FakeTunnelView();
+        var store = new FakeWireGuardConfigStore
+        {
+            ListError = new CoreError("config.list", "the profile list could not be read"),
+        };
+        store.Files["wg0"] = TestData.SampleConfigText;
+        var runtime = new FakeWireGuardRuntimeInspector
+        {
+            NamesError = new CoreError("wg.list", "the WireGuard interfaces could not be read"),
+        };
+        var networkManager = new FakeNetworkManagerConnections();
+        var service = new TunnelService(
+            store,
+            runtime,
+            TunnelScope.User,
+            networkManager: networkManager,
+            networkManagerOwner: "alice");
+        var presenter = new TunnelListPresenter(view, service);
+
+        var close = await presenter.ConfirmCloseAsync();
+
+        Assert.False(close);
+        Assert.Contains("the profile list could not be read", view.Error, StringComparison.Ordinal);
+        Assert.Empty(networkManager.Deactivated);
+    }
+
+    [Fact]
+    public async Task A_failed_disconnect_keeps_the_window_open_on_close()
+    {
+        var view = new FakeTunnelView { CloseAnswer = true };
+        var (presenter, networkManager) = await PresenterWithConnectedTunnelAsync(view);
+        networkManager.ChangeError = new CoreError("nm.deactivate", "the tunnel could not be disconnected");
+
+        var close = await presenter.ConfirmCloseAsync();
+
+        Assert.False(close);
+        Assert.Contains("the tunnel could not be disconnected", view.Error, StringComparison.Ordinal);
+        Assert.Equal(["wg0"], networkManager.Deactivated);
     }
 
     private static async Task<(TunnelListPresenter Presenter, FakeNetworkManagerConnections NetworkManager)> PresenterWithConnectedTunnelAsync(FakeTunnelView view)

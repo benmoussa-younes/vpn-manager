@@ -9,7 +9,7 @@ namespace VpnManager.App.Tests;
 public sealed class AppearanceTests
 {
     [Fact]
-    public async Task AThemeChoiceAppliesWithoutRestart()
+    public async Task A_theme_choice_applies_without_restart()
     {
         var root = Path.Combine(Path.GetTempPath(), "vpn-appearance-" + Guid.NewGuid().ToString("N"));
         try

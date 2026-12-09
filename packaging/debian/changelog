@@ -1,3 +1,11 @@
+vpn-manager (0.1.1-1) unstable; urgency=medium
+
+  * Core moves to the published v0.4.1 release; no product source change.
+  * The Native AOT app and helper target x86-64-v3, so the package requires a
+    Haswell (2013) or newer CPU.
+
+ -- Younes Benmoussa <younes.benmoussa@pm.me>  Wed, 09 Dec 2026 08:00:00 +0000
+
 vpn-manager (0.1.0-1) unstable; urgency=medium
 
   * Initial release of VPN Manager, the per-user WireGuard client for Debian

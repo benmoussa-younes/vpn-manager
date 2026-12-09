@@ -6,7 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.1.1] - 2026-12-09
 
 ### Added
 
@@ -15,8 +15,10 @@ and this project adheres to
 
 ### Changed
 
-- Core moves to the published `v0.4.0` release and Avalonia to 12.2.0, the
+- Core moves to the published `v0.4.1` release and Avalonia to 12.2.0, the
   version Core.UI requires; no product source changes.
+- The Native AOT app and helper target `x86-64-v3` (AVX2, BMI2, FMA), so the
+  `.deb` requires a Haswell (2013) or newer CPU.
 - The six outdated top-level packages are current: `Microsoft.NET.Test.Sdk`
   18.12.0 (fixes CVE-2026-105544), `coverlet.collector` 10.1.1,
   `xunit.v3.mtp-off` 4.0.3, `xunit.runner.visualstudio` 4.0.1,
@@ -29,6 +31,57 @@ and this project adheres to
   `CORE_VERSION` and `CORE_COMMIT`, never from a sibling checkout. The bootstrap
   rejects a linked worktree, any other origin, a moved tag, a wrong commit and a
   dirty clone; the gate runs it before the build.
+- The gate follows the `csharp-app` contract with `tree`, `secrets`, `build`,
+  `format`, `analyzers`, `tests`, `integration`, `aot`, `packaging`, `sbom`,
+  `core`, `reuse`, `shellcheck`, `vpn` and `self`; CI runs it and uploads the
+  log.
+- The release workflow verifies that the tag is signed and on `main`; CI
+  publishes the AOT binary and runs the GUI integration.
+- The README carries the standard sections, `CODEOWNERS` names the owner, and
+  the Scripts interpreter is pinned to `v0.3.0` with its checksum.
+- The tree gate no longer hardcodes `0.1.0`; the packaging route compares
+  `VersionPrefix`, the changelog and the Debian changelog.
+- The application tests use sentence names; the D-Bus suite runs on a private
+  bus with per-test directories; the state transfer and the shutdown use the
+  presenter base.
+- The view is passive: the presenter decides the connect/disconnect toggle, the
+  dirty-save prompt and the read-only outcome; the view only displays and raises
+  intents. The file pickers no longer filter extensions; the profile parser
+  validates the content.
+- The application tests are split into one-behaviour cases; the operation
+  journal covers connect, disconnect, save, rename and policy; the D-Bus waits
+  are condition waits. The shell command ids (`toggle`, `paste`, `export`,
+  `backup`, `editor.addPeer`, `editor.generate`) are covered.
+
+### Fixed
+
+- Closing no longer quits with a tunnel still up: a failed profile list or a
+  failed disconnect keeps the window open, shows the error and records it.
+- Restoring the application state reloads the tunnel list; the presenter owns
+  the backup and the restore.
+- The CLI and the session D-Bus service write expected and unexpected failures
+  to the application log and the crash log; a D-Bus error no longer carries the
+  raw exception text.
+- The application log redacts secret-shaped text before the sink, editor
+  failures are logged, and a notification failure is recorded.
+- The operation journal carries typed operation names and records failures as
+  well as successes.
+- A failing shell disposal still shuts down the host and the desktop and flushes
+  the journal.
+- The D-Bus integration suite runs on a private bus, and a plain `dotnet test`
+  skips it instead of using the ambient session bus.
+
+### Removed
+
+- The unused application reconnect path, its policy, the physical-link reader,
+  its parser and their tests; NetworkManager's autoconnect remains the reconnect
+  policy.
+- The dead product logger under `VpnManager.Core.Logging`; the product uses
+  `Core.Diagnostics`.
+- The hardcoded `0.1.0` tree version check; the packaging route owns the version
+  comparison.
+- The view's `StartRequested`/`StopRequested` events; `ToggleRequested` is the
+  one connect intent.
 
 ## [0.1.0] - 2026-11-22
 

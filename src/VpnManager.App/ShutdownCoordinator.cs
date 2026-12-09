@@ -1,3 +1,5 @@
+using Core.Diagnostics;
+
 namespace VpnManager.App;
 
 /// <summary>
@@ -11,16 +13,19 @@ internal sealed class ShutdownCoordinator
     private readonly Func<ValueTask> _disposeShell;
     private readonly Func<ValueTask> _shutdownHost;
     private readonly Action _shutdownDesktop;
+    private readonly IApplicationLogger? _logger;
     private int _started;
 
     /// <summary>Initializes the coordinator with the three shutdown steps.</summary>
     /// <param name="disposeShell">Releases the shell and its presenter.</param>
     /// <param name="shutdownHost">Releases the host (log, journal, single instance).</param>
     /// <param name="shutdownDesktop">Ends the Avalonia desktop lifetime.</param>
+    /// <param name="logger">The application log, or <see langword="null"/> when there is none.</param>
     internal ShutdownCoordinator(
         Func<ValueTask> disposeShell,
         Func<ValueTask> shutdownHost,
-        Action shutdownDesktop)
+        Action shutdownDesktop,
+        IApplicationLogger? logger = null)
     {
         ArgumentNullException.ThrowIfNull(disposeShell);
         ArgumentNullException.ThrowIfNull(shutdownHost);
@@ -29,6 +34,7 @@ internal sealed class ShutdownCoordinator
         _disposeShell = disposeShell;
         _shutdownHost = shutdownHost;
         _shutdownDesktop = shutdownDesktop;
+        _logger = logger;
     }
 
     /// <summary>Gets whether shutdown has already started.</summary>
@@ -43,8 +49,26 @@ internal sealed class ShutdownCoordinator
             return;
         }
 
-        await _disposeShell().ConfigureAwait(true);
-        await _shutdownHost().ConfigureAwait(true);
-        _shutdownDesktop();
+        try
+        {
+            await _disposeShell().ConfigureAwait(true);
+        }
+        catch (Exception exception)
+        {
+            _logger?.Log(LogLevel.Error, $"shell disposal failed: {exception.GetType().Name}");
+        }
+
+        try
+        {
+            await _shutdownHost().ConfigureAwait(true);
+        }
+        catch (Exception exception)
+        {
+            _logger?.Log(LogLevel.Error, $"host shutdown failed: {exception.GetType().Name}");
+        }
+        finally
+        {
+            _shutdownDesktop();
+        }
     }
 }

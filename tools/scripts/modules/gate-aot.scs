@@ -1,6 +1,7 @@
 # SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@pm.me>
 # SPDX-License-Identifier: GPL-3.0-or-later
-# gate-aot — publish the app and the helper, then run their self-tests.
+# gate-aot — publish the app and the helper, run their self-tests and check the
+# x86-64-v3 ILC response files.
 
 import "./repo.scs" as repo
 
@@ -53,6 +54,17 @@ function self_test(label: string, directory: string, request: run_request) -> li
     }
 }
 
+function response_file(label: string, base: path, relative: string) -> list<string> {
+    let content = repo.read_text(base, relative)
+    if content == "" {
+        return ["{label}: missing {relative}"]
+    }
+    if not content.contains("--instruction-set:x86-64-v3") {
+        return ["{label}: {relative} lacks --instruction-set:x86-64-v3"]
+    }
+    return []
+}
+
 public function check(base: path, options: map<string, string>) -> list<string> {
     let root = repo.temp_root() + "/opencode/" + base.base_name() + "/aot"
     let app_directory = root + "/app"
@@ -71,6 +83,12 @@ public function check(base: path, options: map<string, string>) -> list<string> 
         problems.append(problem)
     }
     for problem in self_test("aot self-test (helper)", helper_directory, process.request("./vpn-manager-helper", ["--self-test"])) {
+        problems.append(problem)
+    }
+    for problem in response_file("aot response (app)", base, "src/VpnManager.App/obj/Release/net10.0/linux-x64/native/vpn-manager.ilc.rsp") {
+        problems.append(problem)
+    }
+    for problem in response_file("aot response (helper)", base, "src/VpnManager.Helper/obj/Release/net10.0/linux-x64/native/vpn-manager-helper.ilc.rsp") {
         problems.append(problem)
     }
     return problems

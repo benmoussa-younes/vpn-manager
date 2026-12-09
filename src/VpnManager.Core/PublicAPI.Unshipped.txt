@@ -3,20 +3,6 @@ VpnManager.Core.Configuration.Ipv6Profile
 VpnManager.Core.Configuration.RoutingModeConvergence
 VpnManager.Core.Configuration.WireGuardConfigParser
 VpnManager.Core.Configuration.WireGuardConfigWriter
-VpnManager.Core.Logging.IApplicationLogger
-VpnManager.Core.Logging.IApplicationLogger.Log(VpnManager.Core.Logging.LogLevel level, string! message) -> void
-VpnManager.Core.Logging.LogLevel
-VpnManager.Core.Logging.LogLevel.Debug = 0 -> VpnManager.Core.Logging.LogLevel
-VpnManager.Core.Logging.LogLevel.Error = 3 -> VpnManager.Core.Logging.LogLevel
-VpnManager.Core.Logging.LogLevel.Information = 1 -> VpnManager.Core.Logging.LogLevel
-VpnManager.Core.Logging.LogLevel.Warning = 2 -> VpnManager.Core.Logging.LogLevel
-VpnManager.Core.Logging.NullApplicationLogger
-VpnManager.Core.Logging.NullApplicationLogger.Log(VpnManager.Core.Logging.LogLevel level, string! message) -> void
-VpnManager.Core.Logging.NullApplicationLogger.NullApplicationLogger() -> void
-VpnManager.Core.Logging.RotatingFileLogger
-VpnManager.Core.Logging.RotatingFileLogger.Dispose() -> void
-VpnManager.Core.Logging.RotatingFileLogger.Log(VpnManager.Core.Logging.LogLevel level, string! message) -> void
-VpnManager.Core.Logging.RotatingFileLogger.RotatingFileLogger(string! directory, string! fileName, long maximumBytes = 1048576, int retainedFiles = 5, System.TimeProvider? timeProvider = null) -> void
 VpnManager.Core.Model.InterfaceSettings
 VpnManager.Core.Model.InterfaceSettings.<Clone>$() -> VpnManager.Core.Model.InterfaceSettings!
 VpnManager.Core.Model.InterfaceSettings.Addresses.get -> System.Collections.Generic.IReadOnlyList<string!>!
@@ -311,16 +297,19 @@ VpnManager.Core.Presentation.ITunnelListView.SetError(string? message) -> void
 VpnManager.Core.Presentation.ITunnelListView.SetStatus(string! message) -> void
 VpnManager.Core.Presentation.ITunnelListView.ShowEditor(VpnManager.Core.Presentation.EditorSnapshot! editor) -> void
 VpnManager.Core.Presentation.ITunnelListView.ShowPolicy(VpnManager.Core.Presentation.TunnelPolicySnapshot! snapshot) -> void
+VpnManager.Core.Presentation.ITunnelListView.RestoreSelection(string! name) -> void
 VpnManager.Core.Presentation.ITunnelListView.ShowRename(VpnManager.Core.Presentation.TunnelRenameSnapshot! snapshot) -> void
 VpnManager.Core.Presentation.ITunnelListView.ShowToast(string! message) -> void
 VpnManager.Core.Presentation.ITunnelListView.ShowTunnelTransfers(System.Collections.Generic.IReadOnlyDictionary<string!, VpnManager.Core.Presentation.TransferView!>! transfers) -> void
 VpnManager.Core.Presentation.ITunnelListView.ShowTunnels(System.Collections.Generic.IReadOnlyList<VpnManager.Core.Presentation.TunnelListItem!>! tunnels, string? selectedName) -> void
 VpnManager.Core.Presentation.ITunnelListView.ShowWindow() -> void
-VpnManager.Core.Presentation.ITunnelListView.StartRequested -> System.Action<string!>!
-VpnManager.Core.Presentation.ITunnelListView.StopRequested -> System.Action<string!>!
+VpnManager.Core.Presentation.ITunnelListView.ConfirmSaveAsync(string! tunnelName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Core.Mvp.Services.SavePromptChoice>!
+VpnManager.Core.Presentation.ITunnelListView.IsDirty.get -> bool
+VpnManager.Core.Presentation.ITunnelListView.StateBackupRequested -> System.Action<string!>!
+VpnManager.Core.Presentation.ITunnelListView.StateRestoreRequested -> System.Action<string!>!
+VpnManager.Core.Presentation.ITunnelListView.ToggleRequested -> System.Action<string!>!
 VpnManager.Core.Presentation.ITunnelListView.TunnelSelected -> System.Action<string!>!
 VpnManager.Core.Presentation.ITunnelListView.UpdateEditorKeys(bool hasPrivateKey, string? publicKey) -> void
-VpnManager.Core.Presentation.ReconnectPolicy
 VpnManager.Core.Presentation.TransferView
 VpnManager.Core.Presentation.TransferView.<Clone>$() -> VpnManager.Core.Presentation.TransferView!
 VpnManager.Core.Presentation.TransferView.Deconstruct(out string! DownloadRate, out string! DownloadTotal, out string! UploadRate, out string! UploadTotal) -> void
@@ -370,7 +359,6 @@ VpnManager.Core.Presentation.TunnelListPresenter.ImportAsync(string! sourcePath)
 VpnManager.Core.Presentation.TunnelListPresenter.PendingOperation.get -> System.Threading.Tasks.Task?
 VpnManager.Core.Presentation.TunnelListPresenter.PollStateAsync() -> System.Threading.Tasks.Task<bool>!
 VpnManager.Core.Presentation.TunnelListPresenter.PollTransfer() -> void
-VpnManager.Core.Presentation.TunnelListPresenter.ReconnectAsync(System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<bool>!
 VpnManager.Core.Presentation.TunnelListPresenter.RefreshAsync() -> System.Threading.Tasks.Task!
 VpnManager.Core.Presentation.TunnelListPresenter.RemovePeer(int index) -> void
 VpnManager.Core.Presentation.TunnelListPresenter.RenameAsync(VpnManager.Core.Presentation.TunnelRenameInput! input) -> System.Threading.Tasks.Task!
@@ -379,7 +367,8 @@ VpnManager.Core.Presentation.TunnelListPresenter.SelectAsync(string! name) -> Sy
 VpnManager.Core.Presentation.TunnelListPresenter.SelectedTunnel.get -> string?
 VpnManager.Core.Presentation.TunnelListPresenter.StartAsync(string! name) -> System.Threading.Tasks.Task!
 VpnManager.Core.Presentation.TunnelListPresenter.StopAsync(string! name) -> System.Threading.Tasks.Task!
-VpnManager.Core.Presentation.TunnelListPresenter.TunnelListPresenter(VpnManager.Core.Presentation.ITunnelListView! view, VpnManager.Core.Services.TunnelService! service, System.TimeProvider? timeProvider = null, VpnManager.Core.Runtime.INetworkCounterReader? counterReader = null, VpnManager.Core.Runtime.IPhysicalLinkReader? physicalLink = null, VpnManager.Core.Runtime.IRoutingPrerequisiteReader? routingPrerequisite = null, VpnManager.Core.Notifications.INotifier? notifier = null, VpnManager.Core.State.IOperationJournal? journal = null, VpnManager.Core.NetworkManager.IConnectivityReader? connectivity = null) -> void
+VpnManager.Core.Presentation.TunnelListPresenter.ToggleAsync(string! name) -> System.Threading.Tasks.Task!
+VpnManager.Core.Presentation.TunnelListPresenter.TunnelListPresenter(VpnManager.Core.Presentation.ITunnelListView! view, VpnManager.Core.Services.TunnelService! service, System.TimeProvider? timeProvider = null, VpnManager.Core.Runtime.INetworkCounterReader? counterReader = null, VpnManager.Core.Runtime.IRoutingPrerequisiteReader? routingPrerequisite = null, VpnManager.Core.Notifications.INotifier? notifier = null, VpnManager.Core.State.IOperationJournal? journal = null, VpnManager.Core.NetworkManager.IConnectivityReader? connectivity = null, Core.Diagnostics.IApplicationLogger? logger = null, VpnManager.Core.State.IApplicationStateStore? stateStore = null) -> void
 VpnManager.Core.Presentation.TunnelPolicyInput
 VpnManager.Core.Presentation.TunnelPolicyInput.<Clone>$() -> VpnManager.Core.Presentation.TunnelPolicyInput!
 VpnManager.Core.Presentation.TunnelPolicyInput.AutoReconnect.get -> bool
@@ -487,8 +476,6 @@ VpnManager.Core.Runtime.IDnsStateReader
 VpnManager.Core.Runtime.IDnsStateReader.ReadAsync(string! interfaceName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Core.Results.Result<VpnManager.Core.Runtime.DnsState!>>!
 VpnManager.Core.Runtime.INetworkCounterReader
 VpnManager.Core.Runtime.INetworkCounterReader.Read(string! interfaceName) -> Core.Results.Result<VpnManager.Core.Runtime.NetworkCounters!>
-VpnManager.Core.Runtime.IPhysicalLinkReader
-VpnManager.Core.Runtime.IPhysicalLinkReader.Read() -> VpnManager.Core.Runtime.PhysicalLink?
 VpnManager.Core.Runtime.IRoutingPrerequisiteReader
 VpnManager.Core.Runtime.IRoutingPrerequisiteReader.Read() -> VpnManager.Core.Runtime.RoutingPrerequisite?
 VpnManager.Core.Runtime.IWireGuardCommandRunner
@@ -510,20 +497,6 @@ VpnManager.Core.Runtime.NetworkCounters.ReceivedBytes.get -> long
 VpnManager.Core.Runtime.NetworkCounters.ReceivedBytes.init -> void
 VpnManager.Core.Runtime.NetworkCounters.SentBytes.get -> long
 VpnManager.Core.Runtime.NetworkCounters.SentBytes.init -> void
-VpnManager.Core.Runtime.PhysicalLink
-VpnManager.Core.Runtime.PhysicalLink.<Clone>$() -> VpnManager.Core.Runtime.PhysicalLink!
-VpnManager.Core.Runtime.PhysicalLink.Deconstruct(out string! Interface, out string! Gateway) -> void
-VpnManager.Core.Runtime.PhysicalLink.Equals(VpnManager.Core.Runtime.PhysicalLink? other) -> bool
-VpnManager.Core.Runtime.PhysicalLink.Gateway.get -> string!
-VpnManager.Core.Runtime.PhysicalLink.Gateway.init -> void
-VpnManager.Core.Runtime.PhysicalLink.Interface.get -> string!
-VpnManager.Core.Runtime.PhysicalLink.Interface.init -> void
-VpnManager.Core.Runtime.PhysicalLink.Key.get -> string!
-VpnManager.Core.Runtime.PhysicalLink.PhysicalLink(string! Interface, string! Gateway) -> void
-VpnManager.Core.Runtime.ProcNetRouteParser
-VpnManager.Core.Runtime.ProcNetRoutePhysicalLinkReader
-VpnManager.Core.Runtime.ProcNetRoutePhysicalLinkReader.ProcNetRoutePhysicalLinkReader(VpnManager.Core.Storage.IConfigFileSystem! fileSystem, string! path = "/proc/net/route") -> void
-VpnManager.Core.Runtime.ProcNetRoutePhysicalLinkReader.Read() -> VpnManager.Core.Runtime.PhysicalLink?
 VpnManager.Core.Runtime.ProcRoutingPrerequisiteReader
 VpnManager.Core.Runtime.ProcRoutingPrerequisiteReader.ProcRoutingPrerequisiteReader(VpnManager.Core.Storage.IConfigFileSystem! fileSystem) -> void
 VpnManager.Core.Runtime.ProcRoutingPrerequisiteReader.Read() -> VpnManager.Core.Runtime.RoutingPrerequisite?
@@ -606,7 +579,7 @@ VpnManager.Core.State.IApplicationStateStore.Load() -> Core.Results.Result<VpnMa
 VpnManager.Core.State.IApplicationStateStore.LoadFrom(string! path) -> Core.Results.Result<VpnManager.Core.State.ApplicationState!>
 VpnManager.Core.State.IApplicationStateStore.Save(VpnManager.Core.State.ApplicationState! state) -> Core.Results.Result<string!>
 VpnManager.Core.State.IOperationJournal
-VpnManager.Core.State.IOperationJournal.Record(string! message) -> Core.Results.Result<string!>
+VpnManager.Core.State.IOperationJournal.Record(string! operation, string! message) -> Core.Results.Result<string!>
 VpnManager.Core.State.ThemePreference
 VpnManager.Core.State.ThemePreference.Dark = 2 -> VpnManager.Core.State.ThemePreference
 VpnManager.Core.State.ThemePreference.Light = 1 -> VpnManager.Core.State.ThemePreference
@@ -850,9 +823,6 @@ override VpnManager.Core.Runtime.DnsState.ToString() -> string!
 override VpnManager.Core.Runtime.NetworkCounters.Equals(object? obj) -> bool
 override VpnManager.Core.Runtime.NetworkCounters.GetHashCode() -> int
 override VpnManager.Core.Runtime.NetworkCounters.ToString() -> string!
-override VpnManager.Core.Runtime.PhysicalLink.Equals(object? obj) -> bool
-override VpnManager.Core.Runtime.PhysicalLink.GetHashCode() -> int
-override VpnManager.Core.Runtime.PhysicalLink.ToString() -> string!
 override VpnManager.Core.Runtime.RoutingPrerequisite.Equals(object? obj) -> bool
 override VpnManager.Core.Runtime.RoutingPrerequisite.GetHashCode() -> int
 override VpnManager.Core.Runtime.RoutingPrerequisite.ToString() -> string!
@@ -877,7 +847,6 @@ static VpnManager.Core.Configuration.RoutingModeConvergence.FullAllowedIPs.get -
 static VpnManager.Core.Configuration.WireGuardConfigParser.Parse(string! name, string? text) -> Core.Results.Result<VpnManager.Core.Model.TunnelConfiguration!>
 static VpnManager.Core.Configuration.WireGuardConfigParser.ReadDeclaredName(string? text) -> string?
 static VpnManager.Core.Configuration.WireGuardConfigWriter.Write(VpnManager.Core.Model.TunnelConfiguration! configuration) -> string!
-static VpnManager.Core.Logging.NullApplicationLogger.Instance.get -> VpnManager.Core.Logging.NullApplicationLogger!
 static VpnManager.Core.Model.InterfaceSettings.operator !=(VpnManager.Core.Model.InterfaceSettings? left, VpnManager.Core.Model.InterfaceSettings? right) -> bool
 static VpnManager.Core.Model.InterfaceSettings.operator ==(VpnManager.Core.Model.InterfaceSettings? left, VpnManager.Core.Model.InterfaceSettings? right) -> bool
 static VpnManager.Core.Model.Ipv6Description.operator !=(VpnManager.Core.Model.Ipv6Description? left, VpnManager.Core.Model.Ipv6Description? right) -> bool
@@ -931,7 +900,6 @@ static VpnManager.Core.Presentation.EditorPeerInput.operator !=(VpnManager.Core.
 static VpnManager.Core.Presentation.EditorPeerInput.operator ==(VpnManager.Core.Presentation.EditorPeerInput? left, VpnManager.Core.Presentation.EditorPeerInput? right) -> bool
 static VpnManager.Core.Presentation.EditorSnapshot.operator !=(VpnManager.Core.Presentation.EditorSnapshot? left, VpnManager.Core.Presentation.EditorSnapshot? right) -> bool
 static VpnManager.Core.Presentation.EditorSnapshot.operator ==(VpnManager.Core.Presentation.EditorSnapshot? left, VpnManager.Core.Presentation.EditorSnapshot? right) -> bool
-static VpnManager.Core.Presentation.ReconnectPolicy.ShouldReconnect(string? previousKey, string? currentKey, bool ownedTunnelUp) -> bool
 static VpnManager.Core.Presentation.TransferView.operator !=(VpnManager.Core.Presentation.TransferView? left, VpnManager.Core.Presentation.TransferView? right) -> bool
 static VpnManager.Core.Presentation.TransferView.operator ==(VpnManager.Core.Presentation.TransferView? left, VpnManager.Core.Presentation.TransferView? right) -> bool
 static VpnManager.Core.Presentation.TunnelListItem.operator !=(VpnManager.Core.Presentation.TunnelListItem? left, VpnManager.Core.Presentation.TunnelListItem? right) -> bool
@@ -960,9 +928,6 @@ static VpnManager.Core.Runtime.Ipv6Host.HasGlobalAddress(VpnManager.Core.Storage
 static VpnManager.Core.Runtime.Ipv6Host.TryHasGlobalAddress(string? text) -> bool
 static VpnManager.Core.Runtime.NetworkCounters.operator !=(VpnManager.Core.Runtime.NetworkCounters? left, VpnManager.Core.Runtime.NetworkCounters? right) -> bool
 static VpnManager.Core.Runtime.NetworkCounters.operator ==(VpnManager.Core.Runtime.NetworkCounters? left, VpnManager.Core.Runtime.NetworkCounters? right) -> bool
-static VpnManager.Core.Runtime.PhysicalLink.operator !=(VpnManager.Core.Runtime.PhysicalLink? left, VpnManager.Core.Runtime.PhysicalLink? right) -> bool
-static VpnManager.Core.Runtime.PhysicalLink.operator ==(VpnManager.Core.Runtime.PhysicalLink? left, VpnManager.Core.Runtime.PhysicalLink? right) -> bool
-static VpnManager.Core.Runtime.ProcNetRouteParser.TryReadDefaultRoute(string? text, out VpnManager.Core.Runtime.PhysicalLink! link) -> bool
 static VpnManager.Core.Runtime.ResolvectlOutputParser.TryParse(string? text, out VpnManager.Core.Runtime.DnsState! state) -> bool
 static VpnManager.Core.Runtime.RoutingPrerequisite.operator !=(VpnManager.Core.Runtime.RoutingPrerequisite? left, VpnManager.Core.Runtime.RoutingPrerequisite? right) -> bool
 static VpnManager.Core.Runtime.RoutingPrerequisite.operator ==(VpnManager.Core.Runtime.RoutingPrerequisite? left, VpnManager.Core.Runtime.RoutingPrerequisite? right) -> bool

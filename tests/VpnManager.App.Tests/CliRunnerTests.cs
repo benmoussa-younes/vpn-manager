@@ -1,3 +1,5 @@
+using Core.Diagnostics;
+using Core.Results;
 using VpnManager.App.Cli;
 using VpnManager.App.Tests.Fakes;
 using VpnManager.Core.Model;
@@ -10,7 +12,7 @@ namespace VpnManager.App.Tests;
 public sealed class CliRunnerTests
 {
     [Fact]
-    public async Task StatusJsonListsTheProfileAndItsPolicy()
+    public async Task Status_json_lists_the_profile_and_its_policy()
     {
         var (runner, _, _, _) = CreateRunner(withConnection: false);
         using var output = new StringWriter();
@@ -25,7 +27,7 @@ public sealed class CliRunnerTests
     }
 
     [Fact]
-    public async Task PolicyPersistsAndAppliesToTheOwnedConnection()
+    public async Task Policy_persists_and_applies_to_the_owned_connection()
     {
         var (runner, _, networkManager, state) = CreateRunner(withConnection: true);
         using var output = new StringWriter();
@@ -44,7 +46,7 @@ public sealed class CliRunnerTests
     }
 
     [Fact]
-    public async Task AnExplicitEmptySearchListClearsTheStoredDomains()
+    public async Task An_explicit_empty_search_list_clears_the_stored_domains()
     {
         var (runner, _, networkManager, state) = CreateRunner(withConnection: true);
         state.State = new ApplicationState
@@ -75,23 +77,29 @@ public sealed class CliRunnerTests
     }
 
     [Fact]
-    public async Task ConnectAndDisconnectUseTheNetworkManagerSeam()
+    public async Task Connecting_uses_the_network_manager_seam()
     {
         var (runner, _, networkManager, _) = CreateRunner(withConnection: true);
 
-        using var connectOutput = new StringWriter();
-        Assert.Equal(0, await runner.RunAsync(CliOptions.Parse(["--connect", "wg0"]), connectOutput, TextWriter.Null));
+        using var output = new StringWriter();
+        Assert.Equal(0, await runner.RunAsync(CliOptions.Parse(["--connect", "wg0"]), output, TextWriter.Null));
         Assert.Equal("wg0", Assert.Single(networkManager.Activated));
-
-        using var disconnectOutput = new StringWriter();
-        Assert.Equal(0, await runner.RunAsync(CliOptions.Parse(["--disconnect", "wg0"]), disconnectOutput, TextWriter.Null));
-        Assert.Equal("wg0", Assert.Single(networkManager.Deactivated));
         Assert.Equal(("wg0", true, 0), networkManager.AutoConnectChanges[0]);
+    }
+
+    [Fact]
+    public async Task Disconnecting_uses_the_network_manager_seam()
+    {
+        var (runner, _, networkManager, _) = CreateRunner(withConnection: true);
+
+        using var output = new StringWriter();
+        Assert.Equal(0, await runner.RunAsync(CliOptions.Parse(["--disconnect", "wg0"]), output, TextWriter.Null));
+        Assert.Equal("wg0", Assert.Single(networkManager.Deactivated));
         Assert.Equal(("wg0", false, 0), networkManager.AutoConnectChanges[^1]);
     }
 
     [Fact]
-    public async Task FixSysctlUsesTheRootActionSeam()
+    public async Task Fix_sysctl_uses_the_root_action_seam()
     {
         var (runner, rootActions, _, _) = CreateRunner(withConnection: false, rootAvailable: true);
         using var output = new StringWriter();
@@ -104,7 +112,7 @@ public sealed class CliRunnerTests
     }
 
     [Fact]
-    public async Task FixSysctlReportsAnUnavailableHelper()
+    public async Task Fix_sysctl_reports_an_unavailable_helper()
     {
         var (runner, _, _, _) = CreateRunner(withConnection: false, rootAvailable: false);
         using var output = new StringWriter();
@@ -116,7 +124,7 @@ public sealed class CliRunnerTests
     }
 
     [Fact]
-    public async Task AnInvalidCommandIsATypedUsageFailure()
+    public async Task An_invalid_command_is_a_typed_usage_failure()
     {
         var (runner, _, _, _) = CreateRunner(withConnection: false);
         using var output = new StringWriter();
@@ -140,12 +148,77 @@ public sealed class CliRunnerTests
         Assert.Contains("read-only", output.ToString(), StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task An_expected_cli_failure_is_logged_with_its_code()
+    {
+        var logger = new FakeLogger();
+        var store = new FakeConfigStore
+        {
+            ListError = new CoreError("config.list", "the profile list could not be read"),
+        };
+        var runtime = new FakeRuntimeInspector
+        {
+            NamesError = new CoreError("wg.list", "the WireGuard interfaces could not be read"),
+        };
+        var (runner, _, _, _) = CreateRunner(withConnection: false, store: store, runtime: runtime, logger: logger);
+        using var output = new StringWriter();
+
+        var code = await runner.RunAsync(new CliOptions(CliCommand.Status, Json: false), output, TextWriter.Null);
+
+        Assert.Equal(1, code);
+        Assert.Contains(
+            logger.Entries,
+            entry => entry.Level == LogLevel.Warning && entry.Message.Contains("config.list", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task An_unexpected_cli_failure_is_logged_without_printing_the_raw_message()
+    {
+        var logger = new FakeLogger();
+        var store = new FakeConfigStore { ThrowOnList = true };
+        var (runner, _, _, _) = CreateRunner(withConnection: false, store: store, logger: logger);
+        using var output = new StringWriter();
+
+        var code = await runner.RunAsync(new CliOptions(CliCommand.Status, Json: false), output, TextWriter.Null);
+
+        Assert.Equal(1, code);
+        Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Error);
+        Assert.DoesNotContain("simulated profile listing failure", output.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_expected_cli_failure_is_journaled_with_the_typed_operation()
+    {
+        var journal = new FakeOperationJournal();
+        var store = new FakeConfigStore
+        {
+            ListError = new CoreError("config.list", "the profile list could not be read"),
+        };
+        var runtime = new FakeRuntimeInspector
+        {
+            NamesError = new CoreError("wg.list", "the WireGuard interfaces could not be read"),
+        };
+        var (runner, _, _, _) = CreateRunner(withConnection: false, store: store, runtime: runtime, journal: journal);
+        using var output = new StringWriter();
+
+        var code = await runner.RunAsync(new CliOptions(CliCommand.Status, Json: false), output, TextWriter.Null);
+
+        Assert.Equal(1, code);
+        Assert.Contains(
+            journal.Entries,
+            entry => entry.Operation == "cli.status" && entry.Message == "exit 1");
+    }
+
     private static (CliRunner Runner, FakeRootActions RootActions, FakeNetworkManager NetworkManager, FakeStateStore State) CreateRunner(
         bool withConnection,
         bool rootAvailable = false,
-        bool readOnly = false)
+        bool readOnly = false,
+        FakeConfigStore? store = null,
+        FakeRuntimeInspector? runtime = null,
+        FakeLogger? logger = null,
+        FakeOperationJournal? journal = null)
     {
-        var store = new FakeConfigStore();
+        store ??= new FakeConfigStore();
         store.Files["wg0"] = AppTestData.SampleConfig;
         var state = new FakeStateStore();
         var networkManager = new FakeNetworkManager();
@@ -156,13 +229,13 @@ public sealed class CliRunnerTests
 
         var service = new TunnelService(
             store,
-            new FakeRuntimeInspector(),
+            runtime ?? new FakeRuntimeInspector(),
             TunnelScope.User,
             state,
             networkManager,
             "alice",
-            importDirectory: Path.Combine(Path.GetTempPath(), "vpn-manager-cli-tests"));
+            importDirectory: Path.Combine(Path.GetTempPath(), "vpn-manager-cli-tests", Guid.NewGuid().ToString("N")));
         var rootActions = new FakeRootActions { Available = rootAvailable };
-        return (new CliRunner(service, store.ConfigDirectory, rootActions, readOnly), rootActions, networkManager, state);
+        return (new CliRunner(service, store.ConfigDirectory, rootActions, readOnly, logger, journal), rootActions, networkManager, state);
     }
 }

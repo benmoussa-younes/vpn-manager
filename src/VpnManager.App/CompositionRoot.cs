@@ -8,6 +8,7 @@ using VpnManager.Core.Services;
 using VpnManager.Core.State;
 using VpnManager.Core.Process;
 using VpnManager.App.Notifications;
+using VpnManager.App.Diagnostics;
 using VpnManager.Core.Notifications;
 using VpnManager.App.State;
 using ProductOperationJournal = VpnManager.Core.State.IOperationJournal;
@@ -50,14 +51,13 @@ public sealed class CompositionRoot
             host.Paths.StateFile("state.json"),
             atomicFiles,
             platformFileSystem);
-        Logger = host.Logger;
+        Logger = new RedactingApplicationLogger(host.Logger);
         Journal = new CoreOperationJournalAdapter(host.Journal);
 
         Store = new FileSystemWireGuardConfigStore(configDirectory, FileSystem);
         CommandRunner = new WireGuardCommandRunner(ProcessRunner);
         Runtime = new WireGuardRuntimeInspector(CommandRunner);
         CounterReader = new SysfsNetworkCounterReader(FileSystem);
-        PhysicalLink = new ProcNetRoutePhysicalLinkReader(FileSystem);
         RoutingPrerequisite = new ProcRoutingPrerequisiteReader(FileSystem);
         NetworkManager = new NmcliNetworkManagerConnections(ProcessRunner);
         DnsState = new ResolvectlDnsStateReader(ProcessRunner);
@@ -98,9 +98,6 @@ public sealed class CompositionRoot
 
     /// <summary>Gets the kernel counter reader.</summary>
     public INetworkCounterReader CounterReader { get; }
-
-    /// <summary>Gets the physical default-link reader.</summary>
-    public IPhysicalLinkReader PhysicalLink { get; }
 
     /// <summary>Gets the full-tunnel prerequisite reader.</summary>
     public IRoutingPrerequisiteReader RoutingPrerequisite { get; }

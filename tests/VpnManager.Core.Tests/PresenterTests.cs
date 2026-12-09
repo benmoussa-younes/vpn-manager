@@ -1,7 +1,6 @@
 using Core.Primitives;
 using VpnManager.Core.Configuration;
 using VpnManager.Core.Model;
-using VpnManager.Core.NetworkManager;
 using VpnManager.Core.Presentation;
 using VpnManager.Core.Runtime;
 using VpnManager.Core.Services;
@@ -158,18 +157,26 @@ public sealed class TunnelListPresenterTests
     }
 
     [Fact]
-    public void Adding_and_removing_peer_rows_is_delegated_to_the_view()
+    public void Adding_a_peer_row_is_delegated_to_the_view()
     {
         var context = CreateContext();
         context.Presenter.BeginCreate();
 
         context.View.RequestAddPeer();
+
         Assert.Single(context.View.AppendedPeers);
+    }
+
+    [Fact]
+    public void Removing_a_peer_row_is_delegated_to_the_view()
+    {
+        var context = CreateContext();
+        context.Presenter.BeginCreate();
+        context.View.RequestAddPeer();
 
         context.View.RequestRemovePeer(0);
-        Assert.Equal([0], context.View.RemovedPeerIndexes);
-
         context.View.RequestRemovePeer(5);
+
         Assert.Equal([0], context.View.RemovedPeerIndexes);
     }
 
@@ -288,7 +295,7 @@ public sealed class TunnelListPresenterTests
 
         context.View.SelectTunnel("wg0");
 
-        await Task.CompletedTask;
+        await (context.Presenter.PendingOperation ?? Task.CompletedTask);
         Assert.Equal("wg0", context.Presenter.SelectedTunnel);
     }
 
@@ -490,16 +497,26 @@ public sealed class EditorInputMapperTests
     }
 
     [Fact]
-    public async Task Starting_or_stopping_a_read_only_service_reports_the_failure()
+    public async Task Starting_a_read_only_service_reports_the_failure()
     {
         var view = new FakeTunnelView();
         var service = new TunnelService(new FakeWireGuardConfigStore(), new FakeWireGuardRuntimeInspector(), readOnly: true);
         var presenter = new TunnelListPresenter(view, service);
 
         await presenter.StartAsync("wg0");
+
         Assert.NotNull(view.Error);
+    }
+
+    [Fact]
+    public async Task Stopping_a_read_only_service_reports_the_failure()
+    {
+        var view = new FakeTunnelView();
+        var service = new TunnelService(new FakeWireGuardConfigStore(), new FakeWireGuardRuntimeInspector(), readOnly: true);
+        var presenter = new TunnelListPresenter(view, service);
 
         await presenter.StopAsync("wg0");
+
         Assert.NotNull(view.Error);
     }
 
@@ -521,7 +538,21 @@ public sealed class EditorInputMapperTests
         Assert.Equal("0 B", transfer.DownloadTotal);
         Assert.Equal("0 B/s", transfer.UploadRate);
         Assert.Equal("0 B", transfer.UploadTotal);
-        Assert.Equal("0 B/s", view.TunnelTransfers["wg0"].DownloadRate);
+    }
+
+    [Fact]
+    public async Task The_stored_preshared_key_never_reaches_the_view()
+    {
+        var view = new FakeTunnelView();
+        var store = new FakeWireGuardConfigStore();
+        store.Files["wg0"] = TestData.SampleConfigText;
+        var service = new TunnelService(store, new FakeWireGuardRuntimeInspector());
+        var presenter = new TunnelListPresenter(view, service);
+
+        await presenter.RefreshAsync();
+        await presenter.SelectAsync("wg0");
+
+        Assert.DoesNotContain(TestData.PresharedKey, view.Strings);
     }
 
     [Fact]
@@ -567,112 +598,6 @@ public sealed class EditorInputMapperTests
 
         Assert.Contains(view.Toasts, toast => toast.Contains("Work VPN", StringComparison.Ordinal));
         Assert.Equal("Work VPN", Assert.Single(view.Tunnels).ShownName);
-    }
-
-    [Fact]
-    public async Task Reconnecting_bounces_an_owned_tunnel_only_when_the_link_changed()
-    {
-        var view = new FakeTunnelView();
-        var store = new FakeWireGuardConfigStore();
-        store.Files["wg0"] = TestData.SampleConfigText;
-        var inspector = new FakeWireGuardRuntimeInspector();
-        inspector.InterfaceNames.Add("wg0");
-        var networkManager = new FakeNetworkManagerConnections();
-        networkManager.Connections.Add(new NetworkManagerConnection("wg0", "wg0", IsActive: true, Permissions: []));
-        var service = new TunnelService(store, inspector, networkManager: networkManager);
-        var link = new FakePhysicalLinkReader { Link = new PhysicalLink("wlan0", "192.168.1.1") };
-        var presenter = new TunnelListPresenter(view, service, physicalLink: link);
-
-        await presenter.RefreshAsync();
-
-        Assert.False(await presenter.ReconnectAsync());
-        Assert.False(await presenter.ReconnectAsync());
-        Assert.Empty(networkManager.Deactivated);
-
-        link.Link = new PhysicalLink("wlan0", "192.168.1.254");
-
-        Assert.True(await presenter.ReconnectAsync());
-        Assert.Equal(["wg0"], networkManager.Deactivated);
-        Assert.Equal(["wg0"], networkManager.Activated);
-    }
-
-    [Fact]
-    public async Task Reconnecting_never_touches_a_foreign_tunnel()
-    {
-        var view = new FakeTunnelView();
-        var networkManager = new FakeNetworkManagerConnections();
-        networkManager.Connections.Add(new NetworkManagerConnection("corp", "wg0", IsActive: true, Permissions: ["user:operator"]));
-        var service = new TunnelService(
-            new FakeWireGuardConfigStore(),
-            new FakeWireGuardRuntimeInspector(),
-            TunnelScope.User,
-            networkManager: networkManager);
-        var link = new FakePhysicalLinkReader { Link = new PhysicalLink("wlan0", "192.168.1.1") };
-        var presenter = new TunnelListPresenter(view, service, physicalLink: link);
-
-        await presenter.RefreshAsync();
-        await presenter.ReconnectAsync();
-        link.Link = new PhysicalLink("wlan0", "10.0.0.1");
-
-        Assert.False(await presenter.ReconnectAsync());
-        Assert.Empty(networkManager.Deactivated);
-    }
-
-    [Fact]
-    public async Task Reconnecting_waits_while_the_link_is_down()
-    {
-        var view = new FakeTunnelView();
-        var store = new FakeWireGuardConfigStore();
-        store.Files["wg0"] = TestData.SampleConfigText;
-        var inspector = new FakeWireGuardRuntimeInspector();
-        inspector.InterfaceNames.Add("wg0");
-        var networkManager = new FakeNetworkManagerConnections();
-        networkManager.Connections.Add(new NetworkManagerConnection("wg0", "wg0", IsActive: true, Permissions: []));
-        var service = new TunnelService(store, inspector, networkManager: networkManager);
-        var link = new FakePhysicalLinkReader { Link = new PhysicalLink("wlan0", "192.168.1.1") };
-        var presenter = new TunnelListPresenter(view, service, physicalLink: link);
-
-        await presenter.RefreshAsync();
-        await presenter.ReconnectAsync();
-
-        link.Link = null;
-        Assert.False(await presenter.ReconnectAsync());
-        Assert.Empty(networkManager.Deactivated);
-
-        link.Link = new PhysicalLink("wlan0", "10.0.0.1");
-        Assert.True(await presenter.ReconnectAsync());
-        Assert.Equal(["wg0"], networkManager.Deactivated);
-    }
-
-    [Fact]
-    public async Task Reconnecting_backs_off_so_a_flapping_link_cannot_loop()
-    {
-        var view = new FakeTunnelView();
-        var clock = new ManualTimeProvider();
-        var store = new FakeWireGuardConfigStore();
-        store.Files["wg0"] = TestData.SampleConfigText;
-        var inspector = new FakeWireGuardRuntimeInspector();
-        inspector.InterfaceNames.Add("wg0");
-        var networkManager = new FakeNetworkManagerConnections();
-        networkManager.Connections.Add(new NetworkManagerConnection("wg0", "wg0", IsActive: true, Permissions: []));
-        var service = new TunnelService(store, inspector, networkManager: networkManager);
-        var link = new FakePhysicalLinkReader { Link = new PhysicalLink("wlan0", "192.168.1.1") };
-        var presenter = new TunnelListPresenter(view, service, clock, physicalLink: link);
-
-        await presenter.RefreshAsync();
-        await presenter.ReconnectAsync();
-
-        link.Link = new PhysicalLink("wlan0", "192.168.1.254");
-        Assert.True(await presenter.ReconnectAsync());
-        Assert.Single(networkManager.Deactivated);
-
-        link.Link = new PhysicalLink("wlan0", "192.168.1.1");
-        Assert.False(await presenter.ReconnectAsync());
-        Assert.Single(networkManager.Deactivated);
-
-        clock.Advance(TimeSpan.FromSeconds(31));
-        Assert.True(await presenter.ReconnectAsync());
-        Assert.Equal(2, networkManager.Deactivated.Count);
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Core.Diagnostics;
 using Tmds.DBus.Protocol;
 using VpnManager.App.DBus;
 using VpnManager.App.Notifications;
@@ -16,11 +17,11 @@ namespace VpnManager.App.Tests;
 public sealed class DbusIntegrationTests
 {
     [Fact]
-    public async Task TheSessionServiceAnswersVersionAndStatus()
+    public async Task The_session_service_answers_version_and_status()
     {
         Assert.SkipUnless(
-            Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 },
-            "No session D-Bus address; run under dbus-run-session.");
+            PrivateBus,
+            "No private session bus; run the gate's integration route under dbus-run-session.");
 
         var store = new FakeConfigStore();
         store.Files["wg0"] = AppTestData.SampleConfig;
@@ -33,25 +34,25 @@ public sealed class DbusIntegrationTests
             new FakeStateStore(),
             networkManager,
             "alice",
-            importDirectory: Path.Combine(Path.GetTempPath(), "vpn-manager-dbus-tests"));
+            importDirectory: Path.Combine(Path.GetTempPath(), "vpn-manager-dbus-tests", Guid.NewGuid().ToString("N")));
 
         await using var dbus = new VpnManagerDbusService(service, store.ConfigDirectory);
         using var lifetime = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         Assert.True(await dbus.TryStartAsync(lifetime.Token));
 
         var version = await CallAsync("Version");
-        Assert.Contains("0.1.0", version, StringComparison.Ordinal);
+        Assert.Contains(Program.Version, version, StringComparison.Ordinal);
 
         var status = await CallAsync("GetStatus");
         Assert.Contains("wg0", status, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task TheServiceRefusesAnUnknownDnsMode()
+    public async Task The_service_refuses_an_unknown_dns_mode()
     {
         Assert.SkipUnless(
-            Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 },
-            "No session D-Bus address; run under dbus-run-session.");
+            PrivateBus,
+            "No private session bus; run the gate's integration route under dbus-run-session.");
 
         var service = new TunnelService(
             new FakeConfigStore(),
@@ -72,11 +73,11 @@ public sealed class DbusIntegrationTests
     }
 
     [Fact]
-    public async Task ConnectingAnUnusableProfileIsAnErrorReply()
+    public async Task Connecting_an_unusable_profile_is_an_error_reply()
     {
         Assert.SkipUnless(
-            Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 },
-            "No session D-Bus address; run under dbus-run-session.");
+            PrivateBus,
+            "No private session bus; run the gate's integration route under dbus-run-session.");
 
         var store = new FakeConfigStore();
         store.Files["bad0"] = "[Interface]\nBogusKey = 1\n";
@@ -98,11 +99,11 @@ public sealed class DbusIntegrationTests
     }
 
     [Fact]
-    public async Task AMalformedBodyIsRefusedAndTheServiceKeepsServing()
+    public async Task A_malformed_body_is_refused_and_the_service_keeps_serving()
     {
         Assert.SkipUnless(
-            Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 },
-            "No session D-Bus address; run under dbus-run-session.");
+            PrivateBus,
+            "No private session bus; run the gate's integration route under dbus-run-session.");
 
         var service = new TunnelService(
             new FakeConfigStore(),
@@ -111,7 +112,9 @@ public sealed class DbusIntegrationTests
             new FakeStateStore(),
             new FakeNetworkManager(),
             "alice");
-        await using var dbus = new VpnManagerDbusService(service, "/tmp/vpn-manager-dbus-tests");
+        var logger = new FakeLogger();
+        var journal = new FakeOperationJournal();
+        await using var dbus = new VpnManagerDbusService(service, "/tmp/vpn-manager-dbus-tests", logger, journal);
         using var lifetime = new CancellationTokenSource(TimeSpan.FromSeconds(15));
         Assert.True(await dbus.TryStartAsync(lifetime.Token));
 
@@ -121,17 +124,52 @@ public sealed class DbusIntegrationTests
 
         Assert.NotEqual(0, malformed.ExitCode);
         Assert.Contains(VpnManagerDbusService.ErrorName, malformed.Error, StringComparison.Ordinal);
+        Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Error);
+        Assert.Contains(
+            journal.Entries,
+            entry => entry.Operation == "dbus.connect" && entry.Message.StartsWith("failed:", StringComparison.Ordinal));
 
         var version = await CallAsync("Version");
-        Assert.Contains("0.1.0", version, StringComparison.Ordinal);
+        Assert.Contains(Program.Version, version, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_unexpected_status_failure_is_a_typed_error_and_is_logged()
+    {
+        Assert.SkipUnless(
+            PrivateBus,
+            "No private session bus; run the gate's integration route under dbus-run-session.");
+
+        var store = new FakeConfigStore { ThrowOnList = true };
+        var logger = new FakeLogger();
+        var journal = new FakeOperationJournal();
+        var service = new TunnelService(
+            store,
+            new FakeRuntimeInspector(),
+            TunnelScope.User,
+            new FakeStateStore(),
+            new FakeNetworkManager(),
+            "alice",
+            importDirectory: Path.Combine(Path.GetTempPath(), "vpn-manager-dbus-tests", Guid.NewGuid().ToString("N")));
+        await using var dbus = new VpnManagerDbusService(service, store.ConfigDirectory, logger, journal);
+        using var lifetime = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        Assert.True(await dbus.TryStartAsync(lifetime.Token));
+
+        var (exitCode, _, error) = await RunAsync("GetStatus");
+
+        Assert.NotEqual(0, exitCode);
+        Assert.Contains("The status could not be read.", error, StringComparison.Ordinal);
+        Assert.DoesNotContain("simulated profile listing failure", error, StringComparison.Ordinal);
+        Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Error);
+        Assert.Contains(journal.Entries, entry => entry.Operation == "dbus.status");
     }
 
     [Fact]
     public async Task A_second_service_does_not_take_the_name()
     {
         Assert.SkipUnless(
-            Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 },
-            "No session D-Bus address; run under dbus-run-session.");
+            PrivateBus,
+            "No private session bus; run the gate's integration route under dbus-run-session.");
 
         await using var first = new VpnManagerDbusService(
             new TunnelService(
@@ -158,15 +196,15 @@ public sealed class DbusIntegrationTests
         Assert.False(await second.TryStartAsync(lifetime.Token));
 
         var version = await CallAsync("Version");
-        Assert.Contains("0.1.0", version, StringComparison.Ordinal);
+        Assert.Contains(Program.Version, version, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task TheServiceNoticesWhenTheSessionBusCloses()
+    public async Task The_service_notices_when_the_session_bus_closes()
     {
         Assert.SkipUnless(
-            Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 },
-            "No session D-Bus address; run under dbus-run-session.");
+            PrivateBus,
+            "No private session bus; run the gate's integration route under dbus-run-session.");
 
         var dbus = new VpnManagerDbusService(
             new TunnelService(
@@ -188,11 +226,11 @@ public sealed class DbusIntegrationTests
     }
 
     [Fact]
-    public async Task TheQueryEndSessionIsAnsweredWithoutClosingTheWindow()
+    public async Task The_query_end_session_is_answered_without_closing_the_window()
     {
         Assert.SkipUnless(
-            Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 },
-            "No session D-Bus address; run under dbus-run-session.");
+            PrivateBus,
+            "No private session bus; run the gate's integration route under dbus-run-session.");
 
         using var manager = await FakeSessionManager.StartAsync();
         using var watcher = new SessionEndWatcher(FakeSessionManager.ServiceName);
@@ -206,7 +244,7 @@ public sealed class DbusIntegrationTests
 
         // gnome-session waits for this answer: without it a logout or a shutdown
         // hangs until the timeout.
-        await Task.Delay(300);
+        await WaitUntilAsync(() => watcher.IsEnding, TimeSpan.FromSeconds(5));
         Assert.True(watcher.IsEnding, string.Join(",", manager.Received));
         Assert.True(await manager.Answer.WaitAsync(TimeSpan.FromSeconds(5)), string.Join(",", manager.Received));
         Assert.True(manager.AnswerAccepted);
@@ -214,11 +252,11 @@ public sealed class DbusIntegrationTests
     }
 
     [Fact]
-    public async Task TheEndSessionClosesTheClientOnceAndACancelKeepsIt()
+    public async Task The_end_session_closes_the_client_once_and_a_cancel_keeps_it()
     {
         Assert.SkipUnless(
-            Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 },
-            "No session D-Bus address; run under dbus-run-session.");
+            PrivateBus,
+            "No private session bus; run the gate's integration route under dbus-run-session.");
 
         using var manager = await FakeSessionManager.StartAsync();
         using var watcher = new SessionEndWatcher(FakeSessionManager.ServiceName);
@@ -248,16 +286,16 @@ public sealed class DbusIntegrationTests
         await closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         await EmitAsync("EndSession", "0");
-        await Task.Delay(150);
+        await WaitUntilAsync(() => Volatile.Read(ref endings) > 1, TimeSpan.FromMilliseconds(150));
         Assert.Equal(1, Volatile.Read(ref endings));
     }
 
     [Fact]
-    public async Task TheStopSignalClosesTheClient()
+    public async Task The_stop_signal_closes_the_client()
     {
         Assert.SkipUnless(
-            Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 },
-            "No session D-Bus address; run under dbus-run-session.");
+            PrivateBus,
+            "No private session bus; run the gate's integration route under dbus-run-session.");
 
         using var manager = await FakeSessionManager.StartAsync();
         using var watcher = new SessionEndWatcher(FakeSessionManager.ServiceName);
@@ -353,11 +391,11 @@ public sealed class DbusIntegrationTests
     }
 
     [Fact]
-    public async Task TheDesktopNotifierSendsTheAppNameTheSummaryAndTheBody()
+    public async Task The_desktop_notifier_sends_the_app_name_the_summary_and_the_body()
     {
         Assert.SkipUnless(
-            Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 },
-            "No session D-Bus address; run under dbus-run-session.");
+            PrivateBus,
+            "No private session bus; run the gate's integration route under dbus-run-session.");
 
         using var daemon = await FakeNotifications.StartAsync();
         var notifier = new DesktopNotifier(FakeNotifications.ServiceName);
@@ -458,6 +496,19 @@ public sealed class DbusIntegrationTests
         var error = await process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync();
         Assert.True(process.ExitCode == 0, error);
+    }
+
+    private static bool PrivateBus =>
+        Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 }
+        && Environment.GetEnvironmentVariable("VPN_MANAGER_TEST_BUS") == "1";
+
+    private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout)
+    {
+        var until = DateTime.UtcNow + timeout;
+        while (!condition() && DateTime.UtcNow < until)
+        {
+            await Task.Delay(10);
+        }
     }
 
     private static async Task<(int ExitCode, string Output, string Error)> RunRawAsync(string typedArgument)

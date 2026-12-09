@@ -6,6 +6,10 @@
     <AnalysisLevel>latest-recommended</AnalysisLevel>
     <PublishAot>true</PublishAot>
     <StripSymbols>true</StripSymbols>
+    <!-- WHY: the shipped app targets x86-64-v3 (AVX2, BMI2, FMA; Haswell
+         2013+), the Core native-AOT consumer contract; a v4 build is a
+         separate artifact. -->
+    <IlcInstructionSet>x86-64-v3</IlcInstructionSet>
     <IlcTreatWarningsAsErrors>true</IlcTreatWarningsAsErrors>
     <TrimmerSingleWarn>false</TrimmerSingleWarn>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>

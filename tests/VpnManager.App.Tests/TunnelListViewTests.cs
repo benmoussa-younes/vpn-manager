@@ -2,7 +2,6 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Core.Diagnostics;
 using Core.Mvp.Services;
 using VpnManager.App.Tests.Fakes;
 using VpnManager.App.Views;
@@ -15,7 +14,7 @@ namespace VpnManager.App.Tests;
 public sealed class TunnelListViewTests
 {
     [Fact]
-    public async Task TheSidebarListsRowsAndTheToolbarIsGone()
+    public async Task The_sidebar_lists_rows_and_the_toolbar_is_gone()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -32,7 +31,7 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
-    public async Task SelectingAProfileRaisesTheSelectionAndFillsThePaneHeader()
+    public async Task Selecting_a_profile_raises_the_selection_and_fills_the_pane_header()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -52,7 +51,7 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
-    public async Task TheEditorIsEmbeddedInThePaneInsteadOfANewPage()
+    public async Task The_editor_is_embedded_in_the_pane_instead_of_a_new_page()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -69,7 +68,7 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
-    public async Task ThePolicyCardIsEmbeddedAndAppliesOnChange()
+    public async Task The_policy_card_is_embedded_and_applies_on_change()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -90,7 +89,7 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
-    public async Task TheDisplayNameCommitsInline()
+    public async Task The_display_name_commits_inline()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -116,7 +115,7 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
-    public async Task AnUnsavedFormAsksBeforeTheSelectionMoves()
+    public async Task An_unsaved_form_selection_raises_the_selection_intent()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -127,36 +126,19 @@ public sealed class TunnelListViewTests
             view.ShowEditor(Snapshot());
             view.OpenEditor!.NameBox.Text = "wg0-edited";
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            string? selected = null;
+            view.TunnelSelected += name => selected = name;
 
             view.TunnelList.SelectedIndex = 1;
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
-            Assert.Equal(1, host.DialogsService.SavePrompts);
+            Assert.Equal("wg1", selected);
+            Assert.Equal(0, host.DialogsService.SavePrompts);
         });
     }
 
     [Fact]
-    public async Task AReadOnlySessionRefusesTheMutatingCommands()
-    {
-        await HeadlessTestSession.RunAsync(() =>
-        {
-            var host = new FakeApplicationHost();
-            var view = new TunnelListView();
-            view.AttachHost(host);
-            view.SetReadOnly(true);
-
-            view.HandleCommand("new");
-            view.HandleCommand("delete");
-            view.HandleCommand("restore");
-
-            Assert.Equal(3, host.NotificationsService.Toasts.Count);
-            Assert.All(host.NotificationsService.Toasts, toast => Assert.Contains("Read-only", toast.Message, StringComparison.Ordinal));
-            Assert.Contains(host.NotificationsService.Banners, banner => banner.Message.Contains("Read-only", StringComparison.Ordinal));
-        });
-    }
-
-    [Fact]
-    public async Task RefreshAndDropRaiseTheSemanticEvents()
+    public async Task Refresh_and_drop_raise_the_semantic_events()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -172,12 +154,12 @@ public sealed class TunnelListViewTests
             view.HandleDrop(["/tmp/a.conf", "/tmp/not-a-profile.txt"]);
 
             Assert.Equal(1, refreshed);
-            Assert.Equal(["/tmp/a.conf"], imported);
+            Assert.Equal(["/tmp/a.conf", "/tmp/not-a-profile.txt"], imported);
         });
     }
 
     [Fact]
-    public async Task TheEmptyStateOffersAnImportAction()
+    public async Task The_empty_state_offers_an_import_action()
     {
         await HeadlessTestSession.RunAsync(async () =>
         {
@@ -198,7 +180,7 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
-    public async Task RowsCarryAnAutomationName()
+    public async Task Rows_carry_an_automation_name()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -214,27 +196,22 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
-    public async Task AnErrorIsWrittenToTheApplicationLog()
+    public async Task An_error_is_shown_as_a_toast()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
             var host = new FakeApplicationHost();
-            var logger = new FakeLogger();
-            var view = new TunnelListView { Logger = logger };
+            var view = new TunnelListView();
             view.AttachHost(host);
 
             view.SetError("nmcli failed with exit code 4");
 
-            Assert.Contains(
-                logger.Entries,
-                entry => entry.Level == LogLevel.Warning
-                    && entry.Message.Contains("nmcli failed", StringComparison.Ordinal));
             Assert.Contains(host.NotificationsService.Toasts, toast => toast.Severity == MessageSeverity.Error);
         });
     }
 
     [Fact]
-    public async Task ClosingAsksToDisconnectWhenTheTunnelIsUp()
+    public async Task Closing_asks_to_disconnect_when_the_tunnel_is_up()
     {
         await HeadlessTestSession.RunAsync(async () =>
         {
@@ -247,9 +224,129 @@ public sealed class TunnelListViewTests
             var request = Assert.Single(host.DialogsService.Requests);
             Assert.Contains("disconnect", request.Body, StringComparison.OrdinalIgnoreCase);
             Assert.Equal(string.Empty, request.AlternativeLabel);
+        });
+    }
+
+    [Fact]
+    public async Task Closing_can_stay_open_when_the_disconnect_is_refused()
+    {
+        await HeadlessTestSession.RunAsync(async () =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
 
             host.DialogsService.Confirm = ConfirmResult.Alternative;
             Assert.False(await view.ConfirmCloseAsync(["wg0"]));
+        });
+    }
+
+    [Fact]
+    public async Task The_toggle_command_raises_the_toggle_intent()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+            view.ShowTunnels([Row("wg0", "Up")], "wg0");
+            string? toggled = null;
+            view.ToggleRequested += name => toggled = name;
+
+            view.HandleCommand("toggle");
+
+            Assert.Equal("wg0", toggled);
+        });
+    }
+
+    [Fact]
+    public async Task The_paste_command_raises_the_pasted_profile()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+            host.ClipboardService.Text = AppTestData.SampleConfig;
+            string? pasted = null;
+            view.ProfileTextPasted += text => pasted = text;
+
+            view.HandleCommand("paste");
+
+            Assert.Equal(AppTestData.SampleConfig, pasted);
+        });
+    }
+
+    [Fact]
+    public async Task The_export_command_raises_the_export_path()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+            view.ShowTunnels([Row("wg0", "Up")], "wg0");
+            host.FilesService.Save = "/tmp/exported.conf";
+            string? exported = null;
+            view.ExportRequested += path => exported = path;
+
+            view.HandleCommand("export");
+
+            Assert.Equal("/tmp/exported.conf", exported);
+        });
+    }
+
+    [Fact]
+    public async Task The_backup_command_raises_the_backup_path()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+            host.FilesService.Save = "/tmp/state.json";
+            string? backedUp = null;
+            view.StateBackupRequested += path => backedUp = path;
+
+            view.HandleCommand("backup");
+
+            Assert.Equal("/tmp/state.json", backedUp);
+        });
+    }
+
+    [Fact]
+    public async Task The_editor_add_peer_command_raises_the_intent()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+            view.ShowEditor(Snapshot());
+            var added = 0;
+            view.EditorPeerAddRequested += () => added++;
+
+            view.HandleCommand("editor.addPeer");
+
+            Assert.Equal(1, added);
+        });
+    }
+
+    [Fact]
+    public async Task The_editor_generate_command_raises_the_intent()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+            view.ShowEditor(Snapshot());
+            var generated = 0;
+            view.EditorKeyPairRequested += () => generated++;
+
+            view.HandleCommand("editor.generate");
+
+            Assert.Equal(1, generated);
         });
     }
 

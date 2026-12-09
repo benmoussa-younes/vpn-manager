@@ -1,10 +1,12 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Core.Diagnostics;
 using VpnManager.Core.Model;
 using VpnManager.Core.Runtime;
 using VpnManager.App.Privileges;
 using VpnManager.Core.Services;
 using VpnManager.Core.State;
+using ProductOperationJournal = VpnManager.Core.State.IOperationJournal;
 
 namespace VpnManager.App.Cli;
 
@@ -42,12 +44,16 @@ internal sealed class CliRunner
     private readonly string _configDirectory;
     private readonly IRootActionService? _rootActions;
     private readonly bool _readOnly;
+    private readonly IApplicationLogger? _logger;
+    private readonly ProductOperationJournal? _journal;
 
     internal CliRunner(
         TunnelService service,
         string configDirectory,
         IRootActionService? rootActions = null,
-        bool readOnly = false)
+        bool readOnly = false,
+        IApplicationLogger? logger = null,
+        ProductOperationJournal? journal = null)
     {
         ArgumentNullException.ThrowIfNull(service);
         ArgumentException.ThrowIfNullOrWhiteSpace(configDirectory);
@@ -56,7 +62,11 @@ internal sealed class CliRunner
         _configDirectory = configDirectory;
         _rootActions = rootActions;
         _readOnly = readOnly;
+        _logger = logger;
+        _journal = journal;
     }
+
+    private void Journal(string operation, string message) => _ = _journal?.Record(operation, message);
 
     internal async Task<int> RunAsync(CliOptions options, TextWriter output, TextWriter error, CancellationToken cancellationToken = default)
     {
@@ -64,28 +74,57 @@ internal sealed class CliRunner
         ArgumentNullException.ThrowIfNull(output);
         ArgumentNullException.ThrowIfNull(error);
 
+        var operation = $"cli.{options.Command.ToString().ToLowerInvariant()}";
+
         if (options.Error is { } message)
         {
+            _logger?.Log(LogLevel.Warning, "cli.usage: invalid command line");
+            Journal(operation, "usage");
             error.WriteLine(message);
             return 2;
         }
 
-        switch (options.Command)
+        int code;
+        try
         {
-            case CliCommand.Status:
-                return await StatusAsync(options.Json, output, cancellationToken).ConfigureAwait(false);
-            case CliCommand.Connect:
-                return await ChangeAsync(options.Name!, connect: true, output, cancellationToken).ConfigureAwait(false);
-            case CliCommand.Disconnect:
-                return await ChangeAsync(options.Name!, connect: false, output, cancellationToken).ConfigureAwait(false);
-            case CliCommand.Policy:
-                return await SetPolicyAsync(options, output, cancellationToken).ConfigureAwait(false);
-            case CliCommand.FixSysctl:
-                return await FixSysctlAsync(output, cancellationToken).ConfigureAwait(false);
-            default:
-                error.WriteLine("No command was requested.");
-                return 2;
+            switch (options.Command)
+            {
+                case CliCommand.Status:
+                    code = await StatusAsync(options.Json, output, cancellationToken).ConfigureAwait(false);
+                    break;
+                case CliCommand.Connect:
+                    code = await ChangeAsync(options.Name!, connect: true, output, cancellationToken).ConfigureAwait(false);
+                    break;
+                case CliCommand.Disconnect:
+                    code = await ChangeAsync(options.Name!, connect: false, output, cancellationToken).ConfigureAwait(false);
+                    break;
+                case CliCommand.Policy:
+                    code = await SetPolicyAsync(options, output, cancellationToken).ConfigureAwait(false);
+                    break;
+                case CliCommand.FixSysctl:
+                    code = await FixSysctlAsync(output, cancellationToken).ConfigureAwait(false);
+                    break;
+                default:
+                    error.WriteLine("No command was requested.");
+                    code = 2;
+                    break;
+            }
         }
+        catch (OperationCanceledException)
+        {
+            Journal(operation, "cancelled");
+            return 1;
+        }
+        catch (Exception exception)
+        {
+            _logger?.Log(LogLevel.Error, $"{operation}: {exception.GetType().Name}: {exception.Message}");
+            Journal(operation, $"failed: {exception.GetType().Name}");
+            error.WriteLine("vpn-manager: the command failed unexpectedly.");
+            return 1;
+        }
+
+        Journal(operation, code == 0 ? "ok" : $"exit {code}");
+        return code;
     }
 
     private async Task<int> StatusAsync(bool json, TextWriter output, CancellationToken cancellationToken)
@@ -93,6 +132,7 @@ internal sealed class CliRunner
         var listed = await _service.ListTunnelsAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
         if (!listed.TryGetValue(out var rows))
         {
+            _logger?.Log(LogLevel.Warning, $"cli.status failed: {listed.Error.Code}");
             output.WriteLine(listed.Error.Message);
             return 1;
         }
@@ -152,6 +192,7 @@ internal sealed class CliRunner
             return 0;
         }
 
+        _logger?.Log(LogLevel.Warning, $"cli.{(connect ? "connect" : "disconnect")} failed: {result.Error.Code}");
         output.WriteLine(result.Error.Message);
         return 1;
     }
@@ -160,12 +201,14 @@ internal sealed class CliRunner
     {
         if (_readOnly)
         {
+            _logger?.Log(LogLevel.Warning, "cli.fix-sysctl refused: read-only");
             output.WriteLine("The session is read-only; --fix-sysctl is disabled.");
             return 1;
         }
 
         if (_rootActions is null || !_rootActions.IsAvailable)
         {
+            _logger?.Log(LogLevel.Warning, "cli.fix-sysctl failed: helper-unavailable");
             output.WriteLine("The privileged helper is not installed.");
             return 1;
         }
@@ -177,6 +220,7 @@ internal sealed class CliRunner
             return 0;
         }
 
+        _logger?.Log(LogLevel.Warning, $"cli.fix-sysctl failed: {applied.Error.Code}");
         output.WriteLine(applied.Error.Message);
         return 1;
     }
@@ -196,6 +240,7 @@ internal sealed class CliRunner
             return 0;
         }
 
+        _logger?.Log(LogLevel.Warning, $"cli.policy failed: {saved.Error.Code}");
         output.WriteLine(saved.Error.Message);
         return 1;
     }

@@ -16,11 +16,12 @@ internal sealed class CoreOperationJournalAdapter : IOperationJournal
     }
 
     /// <inheritdoc />
-    public Result<string> Record(string message)
+    public Result<string> Record(string operation, string message)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(operation);
         ArgumentNullException.ThrowIfNull(message);
 
-        _inner.Record("vpn-manager.operation", message);
+        _inner.Record(operation, message);
         return Result<string>.Success(string.Empty);
     }
 }

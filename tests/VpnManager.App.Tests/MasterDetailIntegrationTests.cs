@@ -19,7 +19,7 @@ namespace VpnManager.App.Tests;
 public sealed class MasterDetailIntegrationTests
 {
     [Fact]
-    public async Task SelectingAProfileLoadsTheWholePane()
+    public async Task Selecting_a_profile_loads_the_whole_pane()
     {
         await HeadlessTestSession.RunAsync(async () =>
         {
@@ -38,7 +38,7 @@ public sealed class MasterDetailIntegrationTests
     }
 
     [Fact]
-    public async Task CancellingAnEditReloadsTheStoredConfiguration()
+    public async Task Cancelling_an_edit_reloads_the_stored_configuration()
     {
         await HeadlessTestSession.RunAsync(async () =>
         {
@@ -58,7 +58,7 @@ public sealed class MasterDetailIntegrationTests
     }
 
     [Fact]
-    public async Task SavingWritesTheFileAndReloadsThePane()
+    public async Task Saving_writes_the_file_and_reloads_the_pane()
     {
         await HeadlessTestSession.RunAsync(async () =>
         {
@@ -78,7 +78,7 @@ public sealed class MasterDetailIntegrationTests
     }
 
     [Fact]
-    public async Task AProfileChangeAppliesThePolicyOnChange()
+    public async Task A_profile_change_applies_the_policy_on_change()
     {
         await HeadlessTestSession.RunAsync(async () =>
         {
@@ -100,7 +100,7 @@ public sealed class MasterDetailIntegrationTests
     }
 
     [Fact]
-    public async Task SavingTheDirtyPromptKeepsTheEditedProfile()
+    public async Task Saving_the_dirty_prompt_restores_the_previous_selection()
     {
         await HeadlessTestSession.RunAsync(async () =>
         {
@@ -111,19 +111,22 @@ public sealed class MasterDetailIntegrationTests
             await presenter.PendingOperation!;
             view.OpenEditor!.AddressesBox.Text = "10.10.0.20/32";
             Dispatcher.UIThread.RunJobs();
-            view.ShowTunnels([Row("wg0", "Up"), Row("wg1", "Down")], "wg0");
+            store.Files["wg1"] = AppTestData.SampleConfig;
+            await presenter.RefreshAsync();
 
             view.TunnelList.SelectedIndex = 1;
             Dispatcher.UIThread.RunJobs();
             await (presenter.PendingOperation ?? Task.CompletedTask);
 
-            Assert.Contains(store.Writes, write => write.Content.Contains("10.10.0.20/32", StringComparison.Ordinal));
             Assert.Equal(0, view.TunnelList.SelectedIndex);
+            Assert.Equal(1, host.DialogsService.SavePrompts);
+            Assert.Empty(view.EditorErrors);
+            Assert.Contains(store.Writes, write => write.Content.Contains("10.10.0.20/32", StringComparison.Ordinal));
         });
     }
 
     [Fact]
-    public async Task TheDnsModeSelectorAppliesOnChange()
+    public async Task The_dns_mode_selector_applies_on_change()
     {
         await HeadlessTestSession.RunAsync(async () =>
         {
@@ -143,7 +146,7 @@ public sealed class MasterDetailIntegrationTests
     }
 
     [Fact]
-    public async Task AForeignConnectionShowsTheHeaderButNoEditor()
+    public async Task A_foreign_connection_shows_the_header_but_no_editor()
     {
         await HeadlessTestSession.RunAsync(async () =>
         {
@@ -160,7 +163,7 @@ public sealed class MasterDetailIntegrationTests
     }
 
     [Fact]
-    public async Task AReadOnlySessionDisablesTheEditableSurface()
+    public async Task A_read_only_session_disables_the_editable_surface()
     {
         await HeadlessTestSession.RunAsync(async () =>
         {
@@ -179,7 +182,7 @@ public sealed class MasterDetailIntegrationTests
     }
 
     [Fact]
-    public async Task ANewProfileHidesThePolicyAndDisplayNameCards()
+    public async Task A_new_profile_hides_the_policy_and_display_name_cards()
     {
         await HeadlessTestSession.RunAsync(async () =>
         {
@@ -195,28 +198,31 @@ public sealed class MasterDetailIntegrationTests
     }
 
     [Fact]
-    public async Task CancellingTheDirtyPromptRestoresThePreviousSelection()
+    public async Task Cancelling_the_dirty_prompt_restores_the_previous_selection()
     {
         await HeadlessTestSession.RunAsync(async () =>
         {
-            var (view, presenter, _, _, host) = Build();
+            var (view, presenter, store, _, host) = Build();
             host.DialogsService.SavePromptAnswer = SavePromptChoice.Cancel;
             await presenter.RefreshAsync();
             Select(view, 0);
             await presenter.PendingOperation!;
             view.OpenEditor!.NameBox.Text = "edited";
             Dispatcher.UIThread.RunJobs();
-            view.ShowTunnels([Row("wg0", "Up"), Row("wg1", "Down")], "wg0");
+            store.Files["wg1"] = AppTestData.SampleConfig;
+            await presenter.RefreshAsync();
 
             view.TunnelList.SelectedIndex = 1;
             Dispatcher.UIThread.RunJobs();
+            await (presenter.PendingOperation ?? Task.CompletedTask);
 
             Assert.Equal(0, view.TunnelList.SelectedIndex);
+            Assert.Equal("edited", view.OpenEditor!.NameBox.Text);
         });
     }
 
     [Fact]
-    public async Task CreatingAProfileDropsTheConnectedSelectionAndItsConnectButton()
+    public async Task Creating_a_profile_drops_the_connected_selection_and_its_connect_button()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -238,7 +244,7 @@ public sealed class MasterDetailIntegrationTests
     }
 
     [Fact]
-    public async Task TheEditPaneDoesNotRepeatTheTransferRates()
+    public async Task The_edit_pane_does_not_repeat_the_transfer_rates()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -290,7 +296,7 @@ public sealed class MasterDetailIntegrationTests
     }
 
     [Fact]
-    public async Task SelectingThenSwitchingProfilesDoesNotAskToSave()
+    public async Task Selecting_then_switching_profiles_does_not_ask_to_save()
     {
         await HeadlessTestSession.RunAsync(async () =>
         {
@@ -319,7 +325,7 @@ public sealed class MasterDetailIntegrationTests
     }
 
     [Fact]
-    public async Task ANarrowWindowStacksThePeersUnderTheForm()
+    public async Task A_narrow_window_stacks_the_peers_under_the_form()
     {
         await HeadlessTestSession.RunAsync(async () =>
         {
@@ -346,7 +352,7 @@ public sealed class MasterDetailIntegrationTests
     }
 
     [Fact]
-    public async Task ThePaneFillsTheWindowAndTheNewTunnelFormIsWide()
+    public async Task The_pane_fills_the_window_and_the_new_tunnel_form_is_wide()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -402,7 +408,7 @@ public sealed class MasterDetailIntegrationTests
             new FakeStateStore(),
             networkManager,
             "alice",
-            importDirectory: Path.Combine(Path.GetTempPath(), "vpn-manager-pane-tests"));
+            importDirectory: Path.Combine(Path.GetTempPath(), "vpn-manager-pane-tests", Guid.NewGuid().ToString("N")));
         var view = new TunnelListView();
         var host = new FakeApplicationHost();
         view.AttachHost(host);

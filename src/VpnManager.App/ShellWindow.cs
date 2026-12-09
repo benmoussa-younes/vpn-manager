@@ -3,7 +3,6 @@ using Avalonia.Platform;
 using Core.Diagnostics;
 using Core.Mvp.Models;
 using Core.Platform.Linux;
-using Core.Results;
 using Core.Mvp.Presentation;
 using Core.Mvp.Services;
 using Core.UI.Chrome;
@@ -82,7 +81,6 @@ internal sealed class ShellWindow : IAsyncDisposable
         }
 
         _content = new TunnelListView();
-        _content.Logger = _root.Logger;
         _content.AttachHost(Window);
         _content.SetReadOnly(readOnly);
 
@@ -90,19 +88,17 @@ internal sealed class ShellWindow : IAsyncDisposable
             _content,
             root.Service,
             counterReader: root.CounterReader,
-            physicalLink: root.PhysicalLink,
             routingPrerequisite: root.RoutingPrerequisite,
             notifier: root.Notifier,
             journal: root.Journal,
-            connectivity: root.Connectivity);
+            connectivity: root.Connectivity,
+            logger: _root.Logger,
+            stateStore: root.StateStore);
 
         // Closing or quitting disconnects the VPN; a session that is ending never
         // shows that dialog.
         Window.ConfirmQuit = ConfirmCloseAsync;
         Window.ConfirmClose = ConfirmCloseAsync;
-
-        _content.StateBackupRequested += path => Report(root.StateStore.Export(path));
-        _content.StateRestoreRequested += RestoreState;
 
         Window.SetApplicationMenu(ApplicationMenu(readOnly));
         Window.SetAbout(BuildAbout());
@@ -165,6 +161,7 @@ internal sealed class ShellWindow : IAsyncDisposable
         _lifetime.Cancel();
         _sessionEnd.Dispose();
         _monitor.Dispose();
+        await _presenter.DeactivateAsync().ConfigureAwait(true);
         await _presenter.DisposeAsync().ConfigureAwait(true);
         _lifetime.Dispose();
     }
@@ -194,6 +191,7 @@ internal sealed class ShellWindow : IAsyncDisposable
         try
         {
             await _presenter.InitializeAsync().ConfigureAwait(true);
+            await _presenter.ActivateAsync().ConfigureAwait(true);
         }
         catch (Exception exception)
         {
@@ -278,42 +276,6 @@ internal sealed class ShellWindow : IAsyncDisposable
                 // The next poll recovers.
             }
         }
-    }
-
-    private void Report(Result<string> result)
-    {
-        if (result.IsSuccess)
-        {
-            _content.ShowToast("State backed up.");
-            return;
-        }
-
-        _content.SetError(result.Error.Message);
-    }
-
-    private void RestoreState(string path)
-    {
-        if (_readOnly)
-        {
-            _content.SetError("Read-only session: restoring the state is disabled.");
-            return;
-        }
-
-        var loaded = _root.StateStore.LoadFrom(path);
-        if (!loaded.TryGetValue(out var state))
-        {
-            _content.SetError(loaded.Error.Message);
-            return;
-        }
-
-        var saved = _root.StateStore.Save(state);
-        if (saved.IsSuccess)
-        {
-            _content.ShowToast("State restored.");
-            return;
-        }
-
-        _content.SetError(saved.Error.Message);
     }
 
     internal static CommandSet ApplicationMenu(bool readOnly) => new(

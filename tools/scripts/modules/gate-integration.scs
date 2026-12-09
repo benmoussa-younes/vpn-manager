@@ -7,6 +7,8 @@ import "./repo.scs" as repo
 public function check(base: path, options: map<string, string>) -> list<string> {
     let arguments: list<string> = [
         "--",
+        "env",
+        "VPN_MANAGER_TEST_BUS=1",
         "dotnet",
         "test",
         "tests/VpnManager.App.Tests/VpnManager.App.Tests.csproj",

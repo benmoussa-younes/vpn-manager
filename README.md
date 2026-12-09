@@ -111,6 +111,7 @@ name stay the same.
 ## Requirements
 
 - Debian 13 (trixie) amd64 with GNOME, on Wayland or X11.
+- x86-64-v3 (AVX2, BMI2, FMA; Haswell 2013+) for the Native AOT binaries.
 - **NetworkManager** (`nmcli`) to connect and disconnect.
 - **wireguard-tools** (`wg`) for key generation and runtime inspection.
 - The GNOME notification daemon (`org.freedesktop.Notifications`) for the network
@@ -163,7 +164,7 @@ in the previous state directory and are rebuilt as the client runs.
 
 ## Build from source
 
-The product consumes **Core v0.4.0** as source: core is not a NuGet package, and
+The product consumes **Core v0.4.1** as source: core is not a NuGet package, and
 the tag and commit are pinned in [`CORE_VERSION`](CORE_VERSION) and
 [`CORE_COMMIT`](CORE_COMMIT). It lives in a gitignored clone at
 `build-dependencies/core`, never in a sibling checkout:

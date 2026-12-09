@@ -1,3 +1,4 @@
+using Core.Mvp.Services;
 using Core.Results;
 using VpnManager.Core.Presentation;
 
@@ -104,9 +105,7 @@ internal sealed class FakeTunnelView : ITunnelListView
 
     public event Action<TunnelRenameInput>? RenameSubmitted;
 
-    public event Action<string>? StartRequested;
-
-    public event Action<string>? StopRequested;
+    public event Action<string>? ToggleRequested;
 
     public event Action<string>? ImportRequested;
 
@@ -123,6 +122,10 @@ internal sealed class FakeTunnelView : ITunnelListView
     public event Action<int>? EditorPeerRemoveRequested;
 
     public event Action? EditorKeyPairRequested;
+
+    public event Action<string>? StateBackupRequested;
+
+    public event Action<string>? StateRestoreRequested;
 
     /// <summary>Raises <see cref="RefreshRequested"/>.</summary>
     internal void RequestRefresh() => RefreshRequested?.Invoke();
@@ -155,11 +158,7 @@ internal sealed class FakeTunnelView : ITunnelListView
         RenameSubmitted?.Invoke(input);
     }
 
-    /// <summary>Raises <see cref="StartRequested"/>.</summary>
-    internal void RequestStart(string name) => StartRequested?.Invoke(name);
-
-    /// <summary>Raises <see cref="StopRequested"/>.</summary>
-    internal void RequestStop(string name) => StopRequested?.Invoke(name);
+    internal void RequestToggle(string name) => ToggleRequested?.Invoke(name);
 
     /// <summary>Raises <see cref="ImportRequested"/>.</summary>
     internal void RequestImport(string path) => ImportRequested?.Invoke(path);
@@ -169,6 +168,10 @@ internal sealed class FakeTunnelView : ITunnelListView
 
     /// <summary>Raises <see cref="ExportRequested"/>.</summary>
     internal void RequestExport(string path) => ExportRequested?.Invoke(path);
+
+    internal void RequestStateBackup(string path) => StateBackupRequested?.Invoke(path);
+
+    internal void RequestStateRestore(string path) => StateRestoreRequested?.Invoke(path);
 
     /// <summary>Raises <see cref="SaveRequested"/>.</summary>
     internal void RequestSave(EditorInput input) => SaveRequested?.Invoke(input);
@@ -284,6 +287,33 @@ internal sealed class FakeTunnelView : ITunnelListView
     public void ShowError(CoreError error) => Error = error.Message;
 
     public void SetBusy(bool busy) => Busy = busy;
+
+    public bool IsDirty { get; set; }
+
+    internal string? RestoredSelection { get; private set; }
+
+    public void RestoreSelection(string name) => RestoredSelection = name;
+
+    internal SavePromptChoice SavePromptAnswer { get; set; } = SavePromptChoice.Discard;
+
+    public Task<SavePromptChoice> ConfirmSaveAsync(string tunnelName, CancellationToken cancellationToken = default)
+    {
+        if (SavePromptAnswer == SavePromptChoice.Save && Editor is { } editor)
+        {
+            SaveRequested?.Invoke(new EditorInput(
+                editor.Name,
+                string.Empty,
+                editor.Addresses,
+                editor.Dns,
+                editor.ListenPort,
+                editor.Mtu,
+                editor.Table,
+                editor.RoutingMode,
+                editor.Peers));
+        }
+
+        return Task.FromResult(SavePromptAnswer);
+    }
 
     private void RecordPeer(EditorPeerInput peer)
     {

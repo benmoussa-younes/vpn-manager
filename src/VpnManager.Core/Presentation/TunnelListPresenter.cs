@@ -1,6 +1,9 @@
 using System.Globalization;
+using Core.Diagnostics;
 using Core.Mvp.Presenters;
+using Core.Mvp.Services;
 using Core.Primitives;
+using Core.Results;
 using VpnManager.Core.Configuration;
 using VpnManager.Core.Model;
 using VpnManager.Core.NetworkManager;
@@ -8,6 +11,7 @@ using VpnManager.Core.Notifications;
 using VpnManager.Core.Runtime;
 using VpnManager.Core.Services;
 using VpnManager.Core.State;
+using ProductOperationJournal = VpnManager.Core.State.IOperationJournal;
 
 namespace VpnManager.Core.Presentation;
 
@@ -33,46 +37,44 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
 {
     private static readonly TransferView ZeroTransfer = new("0 B/s", "0 B", "0 B/s", "0 B");
 
-    private static readonly TimeSpan ReconnectBackoff = TimeSpan.FromSeconds(30);
-
     private readonly TimeProvider _timeProvider;
-    private readonly IPhysicalLinkReader? _physicalLink;
     private readonly IRoutingPrerequisiteReader? _routingPrerequisite;
     private TunnelService _service;
-    private IOperationJournal? _journal;
+    private ProductOperationJournal? _journal;
     private INotifier? _notifier;
     private INetworkCounterReader? _counterReader;
     private EditorSession? _editor;
     private string? _selectedName;
     private IReadOnlyList<TunnelSummary>? _lastSummaries;
     private int _operationsInFlight;
-    private string? _linkKey;
-    private bool _linkKnown;
-    private DateTimeOffset? _lastReconnectAt;
     private readonly Dictionary<string, TransferSample> _transferSamples = new(StringComparer.Ordinal);
     private IConnectivityReader? _connectivity;
     private NetworkConnectivity _lastConnectivity = NetworkConnectivity.Unknown;
     private bool _connectivityKnown;
+    private readonly IApplicationLogger? _logger;
+    private readonly IApplicationStateStore? _stateStore;
 
     /// <summary>Initializes the presenter and subscribes it to the view.</summary>
     /// <param name="view">The passive view.</param>
     /// <param name="service">The application operations.</param>
     /// <param name="timeProvider">The clock used to compute transfer rates.</param>
     /// <param name="counterReader">The kernel counter reader, or <see langword="null"/> to leave the transfer at rest.</param>
-    /// <param name="physicalLink">The physical default-link reader, or <see langword="null"/> to disable reconnect.</param>
     /// <param name="routingPrerequisite">The full-tunnel prerequisite reader, or <see langword="null"/> to skip the warning.</param>
     /// <param name="notifier">The desktop notifier, or <see langword="null"/> when there is none.</param>
     /// <param name="journal">The operation journal, or <see langword="null"/> when there is none.</param>
+    /// <param name="logger">The application log, or <see langword="null"/> when there is none.</param>
+    /// <param name="stateStore">The application-state store, or <see langword="null"/> to leave backup and restore to the shell.</param>
     public TunnelListPresenter(
         ITunnelListView view,
         TunnelService service,
         TimeProvider? timeProvider = null,
         INetworkCounterReader? counterReader = null,
-        IPhysicalLinkReader? physicalLink = null,
         IRoutingPrerequisiteReader? routingPrerequisite = null,
         INotifier? notifier = null,
-        IOperationJournal? journal = null,
-        IConnectivityReader? connectivity = null)
+        ProductOperationJournal? journal = null,
+        IConnectivityReader? connectivity = null,
+        IApplicationLogger? logger = null,
+        IApplicationStateStore? stateStore = null)
         : base(view)
     {
         ArgumentNullException.ThrowIfNull(service);
@@ -80,18 +82,18 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         _service = service;
         _timeProvider = timeProvider ?? TimeProvider.System;
         _counterReader = counterReader;
-        _physicalLink = physicalLink;
         _routingPrerequisite = routingPrerequisite;
         _notifier = notifier;
         _connectivity = connectivity;
         _journal = journal;
+        _logger = logger;
+        _stateStore = stateStore;
 
         view.RefreshRequested += () => RunGuarded(RefreshAsync);
         view.TunnelSelected += name => RunGuarded(() => SelectAsync(name));
-        view.CreateRequested += BeginCreate;
+        view.CreateRequested += () => RunGuarded(BeginCreateAsync);
         view.DeleteRequested += name => RunGuarded(() => DeleteAsync(name));
-        view.StartRequested += name => RunGuarded(() => StartAsync(name));
-        view.StopRequested += name => RunGuarded(() => StopAsync(name));
+        view.ToggleRequested += name => RunGuarded(() => ToggleAsync(name));
         view.ImportRequested += path => RunGuarded(() => ImportAsync(path));
         view.ProfileTextPasted += text => RunGuarded(() => BeginCreateFromTextAsync(text));
         view.ExportRequested += path => RunGuarded(() => ExportAsync(path));
@@ -102,6 +104,8 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         view.EditorKeyPairRequested += () => RunGuarded(GenerateKeyPairAsync);
         view.RenameSubmitted += input => RunGuarded(() => RenameAsync(input));
         view.PolicySubmitted += input => RunGuarded(() => ApplyPolicyAsync(input));
+        view.StateBackupRequested += BackupState;
+        view.StateRestoreRequested += path => RunGuarded(() => RestoreStateAsync(path));
     }
 
     /// <summary>Gets the selected tunnel name, or <see langword="null"/>.</summary>
@@ -112,7 +116,72 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
     /// so this is how a host — or a test — awaits the work they began.</summary>
     public Task? PendingOperation { get; private set; }
 
-    private void Journal(string message) => _ = _journal?.Record(message);
+    private void Journal(string operation, string message) => _ = _journal?.Record(operation, message);
+
+    private void BackupState(string path)
+    {
+        if (_stateStore is null)
+        {
+            return;
+        }
+
+        var exported = _stateStore.Export(path);
+        if (!exported.IsSuccess)
+        {
+            ShowExpectedError(exported.Error, "backup");
+            return;
+        }
+
+        Journal("state.backup", "state backed up");
+        View.ShowToast("State backed up.");
+    }
+
+    private async Task RestoreStateAsync(string path)
+    {
+        if (_stateStore is null)
+        {
+            return;
+        }
+
+        var loaded = _stateStore.LoadFrom(path);
+        if (!loaded.TryGetValue(out var state))
+        {
+            ShowExpectedError(loaded.Error, "restore");
+            return;
+        }
+
+        var saved = _stateStore.Save(state);
+        if (!saved.IsSuccess)
+        {
+            ShowExpectedError(saved.Error, "restore");
+            return;
+        }
+
+        Journal("state.restore", "state restored");
+        View.ShowToast("State restored.");
+        await RefreshAsync().ConfigureAwait(true);
+    }
+
+    private void ShowExpectedError(CoreError error, string operation)
+    {
+        _logger?.Log(LogLevel.Warning, $"tunnel.{operation} failed: {error.Code}");
+        Journal($"tunnel.{operation}", $"failed: {error.Code}");
+        View.SetError(error.Message);
+    }
+
+    private void ShowExpectedError(string message, string operation)
+    {
+        _logger?.Log(LogLevel.Warning, $"tunnel.{operation} refused");
+        Journal($"tunnel.{operation}", "refused");
+        View.SetError(message);
+    }
+
+    private void ShowEditorError(string fieldKey, CoreError error, string operation)
+    {
+        _logger?.Log(LogLevel.Warning, $"tunnel.{operation} failed: {error.Code}");
+        Journal($"tunnel.{operation}", $"failed: {error.Code}");
+        View.SetEditorError(fieldKey, error.Message);
+    }
 
     /// <inheritdoc />
     protected override ValueTask OnInitializeAsync(CancellationToken cancellationToken) =>
@@ -124,7 +193,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
 
     private async Task RefreshCoreAsync(bool reconcile)
     {
-        View.SetBusy(true);
+        SetBusy(true);
         View.SetError(null);
 
         try
@@ -134,7 +203,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
             {
                 // Keep whatever is already on screen: a failed refresh must
                 // not wipe the list the operator is looking at.
-                View.SetError(tunnels.Error.Message);
+                ShowExpectedError(tunnels.Error, "refresh");
                 return;
             }
 
@@ -142,7 +211,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         }
         finally
         {
-            View.SetBusy(false);
+            SetBusy(false);
         }
     }
 
@@ -203,76 +272,26 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         View.SetStatus(summaries.Count == 1 ? "1 tunnel." : $"{summaries.Count} tunnels.");
     }
 
-    /// <summary>
-    /// Re-establishes an owned tunnel after the physical link moved. It reads the
-    /// world-readable default route, acts only on a real change (never on idle
-    /// traffic), never touches a connection the application does not own, and backs
-    /// off so a flapping link cannot loop.
-    /// </summary>
-    /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns><see langword="true"/> when a tunnel was reconnected.</returns>
-    public async Task<bool> ReconnectAsync(CancellationToken cancellationToken = default)
+    /// <summary>Connects a down tunnel or disconnects an up tunnel.</summary>
+    /// <param name="name">The tunnel name.</param>
+    /// <returns>A task that completes when the operation has finished.</returns>
+    public async Task ToggleAsync(string name)
     {
-        if (_physicalLink is null)
+        var row = _lastSummaries?
+            .FirstOrDefault(summary => string.Equals(summary.Name, name, StringComparison.Ordinal));
+        if (row is null)
         {
-            return false;
+            return;
         }
 
-        var link = _physicalLink.Read();
-
-        // A default route that points at one of our own interfaces is the tunnel
-        // itself, not the physical link; ignore it so bringing the tunnel up does not
-        // look like a network change.
-        if (link is not null && IsTunnelInterface(link.Interface))
+        if (row.State == TunnelState.Up)
         {
-            link = null;
+            await StopAsync(name).ConfigureAwait(true);
+            return;
         }
 
-        var key = link?.Key;
-
-        if (!_linkKnown)
-        {
-            _linkKey = key;
-            _linkKnown = true;
-            return false;
-        }
-
-        var previous = _linkKey;
-
-        var owned = _lastSummaries?
-            .Where(row => row.Source == TunnelSource.Configuration && row.State == TunnelState.Up)
-            .ToArray() ?? [];
-
-        if (!ReconnectPolicy.ShouldReconnect(previous, key, owned.Length > 0))
-        {
-            _linkKey = key;
-            return false;
-        }
-
-        var now = _timeProvider.GetUtcNow();
-        if (_lastReconnectAt is { } last && now - last < ReconnectBackoff)
-        {
-            // Keep the previous key so the change is retried once the backoff ends.
-            return false;
-        }
-
-        _linkKey = key;
-        _lastReconnectAt = now;
-
-        foreach (var row in owned)
-        {
-            _ = await _service.StopAsync(row.Name, cancellationToken).ConfigureAwait(true);
-            _ = await _service.StartAsync(row.Name, cancellationToken).ConfigureAwait(true);
-        }
-
-        Journal("reconnected after a network change");
-        await RefreshAsync().ConfigureAwait(true);
-        return true;
+        await StartAsync(name).ConfigureAwait(true);
     }
-
-    private bool IsTunnelInterface(string interfaceName) =>
-        _lastSummaries is not null
-        && _lastSummaries.Any(row => string.Equals(_service.ResolveInterfaceName(row.Name), interfaceName, StringComparison.Ordinal));
 
     /// <summary>Records the operator's selection and resets the transfer display.</summary>
     /// <param name="name">The tunnel name.</param>
@@ -280,6 +299,17 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
     public async Task SelectAsync(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
+
+        var previous = _selectedName;
+        if (View.IsDirty && previous is not null && !string.Equals(previous, name, StringComparison.Ordinal))
+        {
+            var choice = await View.ConfirmSaveAsync(previous).ConfigureAwait(true);
+            if (choice != SavePromptChoice.Discard)
+            {
+                RestoreSelection(previous);
+                return;
+            }
+        }
 
         _selectedName = name;
         var summary = _lastSummaries?.FirstOrDefault(row => string.Equals(row.Name, name, StringComparison.Ordinal));
@@ -380,6 +410,22 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
 
     private readonly record struct TransferSample(long Received, long Sent, DateTimeOffset At);
 
+    private async Task BeginCreateAsync()
+    {
+        if (View.IsDirty && _selectedName is not null)
+        {
+            var choice = await View.ConfirmSaveAsync(_selectedName).ConfigureAwait(true);
+            if (choice != SavePromptChoice.Discard)
+            {
+                return;
+            }
+        }
+
+        BeginCreate();
+    }
+
+    private void RestoreSelection(string name) => View.RestoreSelection(name);
+
     /// <summary>Opens a blank editor.</summary>
     public void BeginCreate()
     {
@@ -400,7 +446,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         var loaded = await Task.Run(() => _service.LoadConfiguration(name)).ConfigureAwait(true);
         if (!loaded.TryGetValue(out var configuration))
         {
-            View.SetError(loaded.Error.Message);
+            ShowExpectedError(loaded.Error, "select");
             return;
         }
 
@@ -457,7 +503,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         var parsed = WireGuardConfigParser.Parse(name, profileText);
         if (!parsed.TryGetValue(out var configuration))
         {
-            View.SetError(parsed.Error.Message);
+            ShowExpectedError(parsed.Error, "parse");
             return;
         }
 
@@ -531,7 +577,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         var mapped = EditorInputMapper.ToConfiguration(input, session.PendingPrivateKey, resolved);
         if (!mapped.TryGetValue(out var configuration))
         {
-            View.SetEditorError(EditorField.FromErrorCode(mapped.Error.Code), mapped.Error.Message);
+            ShowEditorError(EditorField.FromErrorCode(mapped.Error.Code), mapped.Error, "save");
             return;
         }
 
@@ -554,14 +600,14 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         var converged = RoutingModeConvergence.Apply(configuration, input.RoutingMode);
         if (!converged.TryGetValue(out configuration))
         {
-            View.SetEditorError(EditorField.FromErrorCode(converged.Error.Code), converged.Error.Message);
+            ShowEditorError(EditorField.FromErrorCode(converged.Error.Code), converged.Error, "save");
             return;
         }
 
         var saved = await Task.Run(() => session.IsNew ? _service.Create(configuration) : _service.Update(configuration)).ConfigureAwait(true);
         if (!saved.TryGetValue(out _))
         {
-            View.SetEditorError(EditorField.FromErrorCode(saved.Error.Code), saved.Error.Message);
+            ShowEditorError(EditorField.FromErrorCode(saved.Error.Code), saved.Error, "save");
             return;
         }
 
@@ -570,7 +616,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         View.HideEditor();
         View.SetError(null);
         View.ShowToast("Profile saved.");
-        Journal($"saved {configuration.Name}");
+        Journal("tunnel.save", $"saved {configuration.Name}");
         await RefreshAsync().ConfigureAwait(true);
         await SelectAsync(configuration.Name).ConfigureAwait(true);
     }
@@ -601,7 +647,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         var renamed = await _service.SetDisplayName(input.Name, input.DisplayName).ConfigureAwait(true);
         if (!renamed.TryGetValue(out var shown))
         {
-            View.SetError(renamed.Error.Message);
+            ShowExpectedError(renamed.Error, "rename");
             return;
         }
 
@@ -610,7 +656,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         View.ShowToast(string.Equals(shown, input.Name, StringComparison.Ordinal)
             ? $"Display name cleared for '{input.Name}'."
             : $"Tunnel '{input.Name}' is shown as '{shown}'.");
-        Journal($"renamed {input.Name}");
+        Journal("tunnel.rename", $"renamed {input.Name}");
         await RefreshAsync().ConfigureAwait(true);
     }
 
@@ -630,12 +676,12 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
             .ConfigureAwait(true);
         if (!saved.IsSuccess)
         {
-            View.SetError(saved.Error.Message);
+            ShowExpectedError(saved.Error, "policy");
             return;
         }
 
         View.SetError(null);
-        Journal($"policy {input.Name} dns={input.DnsMode} reconnect={input.AutoReconnect}");
+        Journal("tunnel.policy", $"policy {input.Name} dns={input.DnsMode} reconnect={input.AutoReconnect}");
     }
 
     /// <summary>Adds an empty peer row to the open editor.</summary>
@@ -691,7 +737,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         var generated = await _service.GeneratePrivateKeyAsync().ConfigureAwait(true);
         if (!generated.TryGetValue(out var privateKey))
         {
-            View.SetEditorError(EditorField.General, generated.Error.Message);
+            ShowEditorError(EditorField.General, generated.Error, "generate");
             return;
         }
 
@@ -716,13 +762,13 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         var deleted = await Task.Run(() => _service.DeleteAsync(name)).ConfigureAwait(true);
         if (!deleted.TryGetValue(out _))
         {
-            View.SetError(deleted.Error.Message);
+            ShowExpectedError(deleted.Error, "delete");
             return;
         }
 
         View.SetError(null);
         View.ShowToast("Profile deleted.");
-        Journal($"deleted {name}");
+        Journal("tunnel.delete", $"deleted {name}");
         await RefreshAsync().ConfigureAwait(true);
     }
 
@@ -734,7 +780,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         var started = await _service.StartAsync(name).ConfigureAwait(true);
         if (!started.TryGetValue(out var value))
         {
-            View.SetError(started.Error.Message);
+            ShowExpectedError(started.Error, "connect");
             return;
         }
 
@@ -746,7 +792,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
 
         View.SetError(null);
         View.ShowToast(string.Concat("Tunnel '", value, "' is connected.", dnsNote, warning));
-        Journal($"connected {value}");
+        Journal("tunnel.up", $"connected {value}");
         await RefreshAsync().ConfigureAwait(true);
     }
 
@@ -777,13 +823,13 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         var stopped = await _service.StopAsync(name).ConfigureAwait(true);
         if (!stopped.TryGetValue(out var value))
         {
-            View.SetError(stopped.Error.Message);
+            ShowExpectedError(stopped.Error, "disconnect");
             return;
         }
 
         View.SetError(null);
         View.ShowToast($"Tunnel '{value}' is disconnected.");
-        Journal($"disconnected {value}");
+        Journal("tunnel.down", $"disconnected {value}");
         await RefreshAsync().ConfigureAwait(true);
     }
 
@@ -814,7 +860,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         }
 
         _lastConnectivity = current;
-        Journal($"network connectivity {previous} -> {current}");
+        Journal("link.connectivity", $"network connectivity {previous} -> {current}");
 
         var tunnelUp = _lastSummaries?.Any(row => row.Source == TunnelSource.Configuration && row.State == TunnelState.Up) ?? false;
         if (!tunnelUp)
@@ -849,12 +895,12 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
 
             if (before.State == TunnelState.Up && row.State == TunnelState.Down)
             {
-                Journal($"noticed {row.Name} went down");
+                Journal("tunnel.state", $"noticed {row.Name} went down");
                 _ = NotifyAsync("VPN connection lost", $"'{row.Name}' went down.");
             }
             else if (before.State == TunnelState.Down && row.State == TunnelState.Up)
             {
-                Journal($"noticed {row.Name} is back up");
+                Journal("tunnel.state", $"noticed {row.Name} is back up");
                 _ = NotifyAsync("VPN reconnected", $"'{row.Name}' is back up.");
             }
         }
@@ -871,9 +917,10 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         {
             await _notifier.NotifyAsync(title, body).ConfigureAwait(true);
         }
-        catch (Exception)
+        catch (Exception exception)
         {
-            // A desktop notification is best effort; the list already shows the state.
+            // WHY: a desktop notification is best effort; the list already shows the state.
+            _logger?.Log(LogLevel.Warning, $"notification failed: {exception.GetType().Name}");
         }
     }
 
@@ -886,12 +933,17 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
     public async Task<bool> ConfirmCloseAsync()
     {
         var tunnels = await _service.ListTunnelsAsync().ConfigureAwait(true);
-        var connected = tunnels.TryGetValue(out var rows)
-            ? rows
-                .Where(row => row.State == TunnelState.Up && row.Source == TunnelSource.Configuration)
-                .Select(row => row.Name)
-                .ToArray()
-            : [];
+        if (!tunnels.TryGetValue(out var rows))
+        {
+            tunnels.TryGetError(out var listError);
+            ReportCloseFailure(listError);
+            return false;
+        }
+
+        var connected = rows
+            .Where(row => row.State == TunnelState.Up && row.Source == TunnelSource.Configuration)
+            .Select(row => row.Name)
+            .ToArray();
 
         if (connected.Length == 0)
         {
@@ -906,10 +958,29 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
 
         foreach (var name in connected)
         {
-            _ = await _service.StopAsync(name).ConfigureAwait(true);
+            var stop = await _service.StopAsync(name).ConfigureAwait(true);
+            if (!stop.IsSuccess)
+            {
+                stop.TryGetError(out var stopError);
+                ReportCloseFailure(stopError);
+                return false;
+            }
         }
 
         return true;
+    }
+
+    private void ReportCloseFailure(CoreError? error)
+    {
+        if (error is null)
+        {
+            ShowExpectedError("The tunnel could not be disconnected; the window stays open.", "close");
+            return;
+        }
+
+        _logger?.Log(LogLevel.Warning, $"tunnel.close failed: {error.Code}");
+        View.ShowError(error);
+        Journal("tunnel.close", $"close failed: {error.Code}");
     }
 
     /// <summary>Imports a configuration file as a tunnel named after the file stem.</summary>
@@ -923,14 +994,14 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         var imported = await Task.Run(() => _service.Import(name, sourcePath)).ConfigureAwait(true);
         if (!imported.TryGetValue(out _))
         {
-            View.SetError(imported.Error.Message);
+            ShowExpectedError(imported.Error, "import");
             return;
         }
 
         _selectedName = name;
         View.SetError(null);
         View.ShowToast($"Imported as '{name}'.");
-        Journal($"imported {name}");
+        Journal("tunnel.import", $"imported {name}");
         await RefreshAsync().ConfigureAwait(true);
     }
 
@@ -943,20 +1014,20 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
 
         if (_selectedName is null)
         {
-            View.SetError("Select a tunnel before exporting.");
+            ShowExpectedError("Select a tunnel before exporting.", "export");
             return;
         }
 
         var exported = await Task.Run(() => _service.Export(_selectedName, destinationPath)).ConfigureAwait(true);
         if (!exported.TryGetValue(out _))
         {
-            View.SetError(exported.Error.Message);
+            ShowExpectedError(exported.Error, "export");
             return;
         }
 
         View.SetError(null);
         View.ShowToast($"Exported '{_selectedName}'.");
-        Journal($"exported {_selectedName}");
+        Journal("tunnel.export", $"exported {_selectedName}");
     }
 
     private static List<SecretKey?> MergePeers(EditorSession session, IReadOnlyList<EditorPeerInput> inputs)
@@ -1006,8 +1077,9 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         }
         catch (Exception exception)
         {
-            View.SetError($"Unexpected failure: {exception.Message}");
-            View.SetBusy(false);
+            _logger?.Log(LogLevel.Error, $"tunnel.background: {exception.GetType().Name}: {exception.Message}");
+            View.SetError("Unexpected failure; the operation was not completed.");
+            SetBusy(false);
         }
         finally
         {
