@@ -165,6 +165,7 @@ internal sealed class ShellWindow : IAsyncDisposable
         _lifetime.Cancel();
         _sessionEnd.Dispose();
         _monitor.Dispose();
+        await _presenter.DeactivateAsync().ConfigureAwait(true);
         await _presenter.DisposeAsync().ConfigureAwait(true);
         _lifetime.Dispose();
     }
@@ -194,6 +195,7 @@ internal sealed class ShellWindow : IAsyncDisposable
         try
         {
             await _presenter.InitializeAsync().ConfigureAwait(true);
+            await _presenter.ActivateAsync().ConfigureAwait(true);
         }
         catch (Exception exception)
         {

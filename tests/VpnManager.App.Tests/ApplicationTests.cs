@@ -1,8 +1,10 @@
+using Core.Diagnostics;
 using Core.Platform.Linux;
 using Core.UI.Hosting;
 using VpnManager.App.Cli;
 using VpnManager.App.Privileges;
 using VpnManager.App.State;
+using VpnManager.App.Tests.Fakes;
 using VpnManager.Core.NetworkManager;
 using VpnManager.Core.State;
 
@@ -153,6 +155,29 @@ public sealed class ApplicationTests
         Assert.Equal(1, disposed);
         Assert.Equal(1, hostShutdown);
         Assert.Equal(1, desktop);
+    }
+
+    [Fact]
+    public async Task A_failing_shell_disposal_still_shuts_down_the_host_and_desktop()
+    {
+        var logger = new FakeLogger();
+        var hostShutdown = 0;
+        var desktop = 0;
+        var coordinator = new ShutdownCoordinator(
+            () => ValueTask.FromException(new InvalidOperationException("shell disposal failed")),
+            () =>
+            {
+                hostShutdown++;
+                return ValueTask.CompletedTask;
+            },
+            () => desktop++,
+            logger);
+
+        await coordinator.RunAsync();
+
+        Assert.Equal(1, hostShutdown);
+        Assert.Equal(1, desktop);
+        Assert.Contains(logger.Entries, entry => entry.Level == LogLevel.Error);
     }
 
     [Fact]

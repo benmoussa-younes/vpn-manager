@@ -152,7 +152,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
 
     private async Task RefreshCoreAsync(bool reconcile)
     {
-        View.SetBusy(true);
+        SetBusy(true);
         View.SetError(null);
 
         try
@@ -170,7 +170,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         }
         finally
         {
-            View.SetBusy(false);
+            SetBusy(false);
         }
     }
 
@@ -1061,7 +1061,7 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         {
             _logger?.Log(LogLevel.Error, $"tunnel.background: {exception.GetType().Name}: {exception.Message}");
             View.SetError("Unexpected failure; the operation was not completed.");
-            View.SetBusy(false);
+            SetBusy(false);
         }
         finally
         {

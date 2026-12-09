@@ -98,7 +98,8 @@ public partial class App : CoreApplication
             var shutdown = new ShutdownCoordinator(
                 ownedShell.DisposeAsync,
                 () => host.ShutdownAsync(),
-                () => desktop.Shutdown());
+                () => desktop.Shutdown(),
+                root.Logger);
             _shutdown = shutdown;
 
             // A logout or a shutdown is not an operator quit: answer the close
