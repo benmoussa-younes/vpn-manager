@@ -111,6 +111,7 @@ name stay the same.
 ## Requirements
 
 - Debian 13 (trixie) amd64 with GNOME, on Wayland or X11.
+- x86-64-v3 (AVX2, BMI2, FMA; Haswell 2013+) for the Native AOT binaries.
 - **NetworkManager** (`nmcli`) to connect and disconnect.
 - **wireguard-tools** (`wg`) for key generation and runtime inspection.
 - The GNOME notification daemon (`org.freedesktop.Notifications`) for the network

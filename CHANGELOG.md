@@ -17,6 +17,8 @@ and this project adheres to
 
 - Core moves to the published `v0.4.1` release and Avalonia to 12.2.0, the
   version Core.UI requires; no product source changes.
+- The Native AOT app and helper target `x86-64-v3` (AVX2, BMI2, FMA), so the
+  `.deb` requires a Haswell (2013) or newer CPU.
 - The six outdated top-level packages are current: `Microsoft.NET.Test.Sdk`
   18.12.0 (fixes CVE-2026-105544), `coverlet.collector` 10.1.1,
   `xunit.v3.mtp-off` 4.0.3, `xunit.runner.visualstudio` 4.0.1,

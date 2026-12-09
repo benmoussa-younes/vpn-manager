@@ -65,6 +65,7 @@ cannot change what this repository builds.
 - `Result<T>`/`CoreError` for an expected failure; an exception is a bug.
 - Native AOT only: `PublishAot` on the executable, `IsAotCompatible` and the trim
   analyzer on the library. No reflection, no dynamic code, no runtime codegen.
+  The app and the helper target `x86-64-v3` (AVX2, BMI2, FMA; Haswell 2013+).
 - Every package version is central in `Directory.Packages.props`. Only nuget.org.
 - The product names Core, Avalonia and the reference implementation in `NOTICE`
   and `THIRD-PARTY`.
