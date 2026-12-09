@@ -286,6 +286,20 @@ public sealed class TunnelListPresenterTests
     }
 
     [Fact]
+    public async Task Importing_does_not_announce_a_display_name_it_did_not_store()
+    {
+        var context = CreateContext();
+        const string path = "/tmp/test-secure-core-IS-FR-3.conf";
+        context.Store.External[path] = TestData.SampleConfigText;
+        context.View.ImportAnswer = new ImportChoice("tsc-fr3", "test-secure-core-IS-FR-3", false);
+
+        await context.Presenter.ImportAsync(path);
+
+        Assert.DoesNotContain(context.View.Toasts, toast => toast.Contains("test-secure-core-IS-FR-3", StringComparison.Ordinal));
+        Assert.Contains(context.View.Toasts, toast => toast.Contains("tsc-fr3", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public async Task Importing_removes_the_source_when_the_operator_asks()
     {
         var context = CreateContext();

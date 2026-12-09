@@ -899,16 +899,18 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
             return;
         }
 
+        var aliasStored = true;
         if (!string.Equals(choice.DisplayName, choice.TunnelName, StringComparison.Ordinal))
         {
             var named = await _service.SetDisplayName(choice.TunnelName, choice.DisplayName).ConfigureAwait(true);
             if (named.IsFailure)
             {
+                aliasStored = false;
                 ShowExpectedError(named.Error, "import");
             }
         }
 
-        var shown = choice.DisplayName.Length == 0 ? choice.TunnelName : choice.DisplayName;
+        var shown = aliasStored && choice.DisplayName.Length > 0 ? choice.DisplayName : choice.TunnelName;
         _selectedName = choice.TunnelName;
         View.ShowToast($"Imported as '{shown}'.");
         Journal("tunnel.import", $"imported {choice.TunnelName}");
