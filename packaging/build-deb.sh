@@ -67,7 +67,7 @@ cat > "$pkg/DEBIAN/control" <<EOF
 Package: vpn-manager
 Version: $version-1
 Architecture: amd64
-Maintainer: Younes Benmoussa <younes.benmoussa@pm.me>
+Maintainer: Younes Benmoussa <younes.benmoussa@bit-crafts.com>
 Installed-Size: $installed_size
 Depends: libc6, network-manager, wireguard-tools, procps, pkexec, libfontconfig1, libx11-6, libice6, libsm6, libxext6, libxrandr2, libxi6, libxcursor1
 Suggests: wireguard

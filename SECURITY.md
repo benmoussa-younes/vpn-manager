@@ -11,7 +11,7 @@ owner decides.
 
 Do not open a public issue, a public pull request or a discussion for a
 vulnerability. Send a private report to
-<younes.benmoussa@pm.me> with:
+<younes.benmoussa@bit-crafts.com> with:
 
 - the version and the Debian release;
 - the smallest reproduction, and whether it needs a malicious profile, a local

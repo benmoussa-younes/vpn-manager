@@ -59,7 +59,7 @@ internal static class Program
         if (args.Contains("--version", StringComparer.Ordinal))
         {
             Console.WriteLine($"VPN Manager {Version}");
-            Console.WriteLine("Copyright (C) 2026 Younes BENMOUSSA <younes.benmoussa@pm.me>");
+            Console.WriteLine("Copyright (C) 2026 Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>");
             Console.WriteLine("License GPL-3.0-or-later: GNU GPL v3 or later <https://www.gnu.org/licenses/gpl-3.0.html>.");
             Console.WriteLine("This is free software: you may change and redistribute it. There is NO WARRANTY.");
             return 0;

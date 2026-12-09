@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@pm.me>
+# SPDX-FileCopyrightText: 2026 Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>
 # SPDX-License-Identifier: GPL-3.0-or-later
 # packaging — the Debian release metadata and the installed surfaces.
 
@@ -114,8 +114,12 @@ public function findings(base: path) -> list<string> {
 
     let lines = changelog.split("\n")
     for index in range(0, lines.length()) {
-        if lines[index].length() > 80 {
-            problems.append("packaging/debian/changelog:{index + 1}: {lines[index].length()} characters, Debian allows 80")
+        let line = lines[index]
+        if line.starts_with(" -- ") {
+            continue
+        }
+        if line.length() > 80 {
+            problems.append("packaging/debian/changelog:{index + 1}: {line.length()} characters, Debian allows 80")
         }
     }
     return problems

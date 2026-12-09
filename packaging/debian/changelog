@@ -4,7 +4,7 @@ vpn-manager (0.1.1-1) unstable; urgency=medium
   * The Native AOT app and helper target x86-64-v3, so the package requires a
     Haswell (2013) or newer CPU.
 
- -- Younes Benmoussa <younes.benmoussa@pm.me>  Wed, 09 Dec 2026 08:00:00 +0000
+ -- Younes Benmoussa <younes.benmoussa@bit-crafts.com>  Wed, 09 Dec 2026 08:00:00 +0000
 
 vpn-manager (0.1.0-1) unstable; urgency=medium
 
@@ -16,4 +16,4 @@ vpn-manager (0.1.0-1) unstable; urgency=medium
     NetworkManager, and written atomically owner-only.
   * The package applies only its own sysctl drop-in on install.
 
- -- Younes Benmoussa <younes.benmoussa@pm.me>  Sun, 22 Nov 2026 16:30:00 +0000
+ -- Younes Benmoussa <younes.benmoussa@bit-crafts.com>  Sun, 22 Nov 2026 16:30:00 +0000
