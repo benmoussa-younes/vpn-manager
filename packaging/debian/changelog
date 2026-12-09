@@ -1,3 +1,17 @@
+vpn-manager (0.2.0-1) unstable; urgency=medium
+
+  * Apply the DNS before the autoconnect and skip the IPv6 resolver fields when
+    the interface disables IPv6.
+  * Importing asks for the interface and display names, stores the alias and
+    offers to remove the source file.
+  * Put the pane actions in one row at the top; the chrome carries the name.
+  * Derive the DNS and routing defaults from the profile, and warn on a mode
+    that can leave the tunnel.
+  * Remove the comments except the SPDX header and publish the bit-crafts.com
+    address.
+
+ -- Younes Benmoussa <younes.benmoussa@bit-crafts.com>  Wed, 09 Dec 2026 12:00:00 +0000
+
 vpn-manager (0.1.1-1) unstable; urgency=medium
 
   * Core moves to the published v0.4.1 release; no product source change.

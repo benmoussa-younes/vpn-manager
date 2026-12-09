@@ -6,6 +6,42 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-12-09
+
+### Added
+
+- Importing a profile asks for the interface name (sanitised and cut to the 15
+  characters the kernel accepts) and the display name (the full file stem, the
+  NetworkManager connection id), stores the alias, and offers to remove the
+  source file once the copy is stored.
+- The tunnel pane carries Export, Delete, Cancel and Save in one row at its top;
+  the chrome subtitle carries the tunnel name and the pane keeps the state and
+  the source line.
+- New and Refresh are icon buttons with a tooltip and an automation name.
+- The DNS mode and the routing mode are derived from the profile, and a
+  combination that can send queries outside the tunnel — a full route with the
+  system resolver, a full route with split DNS, a mesh with the profile resolver
+  — is shown as a persistent banner and confirmed before a manual change
+  introduces it.
+- An eight-case matrix covers the DNS mode against the routing mode.
+
+### Fixed
+
+- The DNS is applied before the autoconnect, so a connection that starts on a
+  policy change no longer carries the previous resolver.
+- The `ipv6.*` resolver fields are skipped when the interface disables IPv6;
+  `nmcli` no longer validates fields NetworkManager ignores.
+- Importing opens the configuration in the editor instead of leaving the row
+  selected over an empty form.
+
+### Changed
+
+- Every expected failure logs its `CoreError` message beside its code.
+- The notice address is `younes.benmoussa@bit-crafts.com` everywhere.
+- The code and the scripts carry no comment except the two SPDX header lines.
+- The public API baseline and its analyzer are gone; the product publishes no
+  package and promises no binary compatibility.
+
 ## [0.1.1] - 2026-12-09
 
 ### Added
