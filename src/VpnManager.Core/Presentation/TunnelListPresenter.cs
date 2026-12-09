@@ -1,6 +1,7 @@
 using System.Globalization;
 using Core.Mvp.Presenters;
 using Core.Primitives;
+using Core.Results;
 using VpnManager.Core.Configuration;
 using VpnManager.Core.Model;
 using VpnManager.Core.NetworkManager;
@@ -886,12 +887,17 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
     public async Task<bool> ConfirmCloseAsync()
     {
         var tunnels = await _service.ListTunnelsAsync().ConfigureAwait(true);
-        var connected = tunnels.TryGetValue(out var rows)
-            ? rows
-                .Where(row => row.State == TunnelState.Up && row.Source == TunnelSource.Configuration)
-                .Select(row => row.Name)
-                .ToArray()
-            : [];
+        if (!tunnels.TryGetValue(out var rows))
+        {
+            tunnels.TryGetError(out var listError);
+            ReportCloseFailure(listError);
+            return false;
+        }
+
+        var connected = rows
+            .Where(row => row.State == TunnelState.Up && row.Source == TunnelSource.Configuration)
+            .Select(row => row.Name)
+            .ToArray();
 
         if (connected.Length == 0)
         {
@@ -906,10 +912,28 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
 
         foreach (var name in connected)
         {
-            _ = await _service.StopAsync(name).ConfigureAwait(true);
+            var stop = await _service.StopAsync(name).ConfigureAwait(true);
+            if (!stop.IsSuccess)
+            {
+                stop.TryGetError(out var stopError);
+                ReportCloseFailure(stopError);
+                return false;
+            }
         }
 
         return true;
+    }
+
+    private void ReportCloseFailure(CoreError? error)
+    {
+        if (error is null)
+        {
+            View.SetError("The tunnel could not be disconnected; the window stays open.");
+            return;
+        }
+
+        View.ShowError(error);
+        Journal($"close failed: {error.Code}");
     }
 
     /// <summary>Imports a configuration file as a tunnel named after the file stem.</summary>
