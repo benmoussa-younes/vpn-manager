@@ -51,23 +51,44 @@ public sealed class PolicyViewTests
     }
 
     [Fact]
-    public async Task The_policy_page_raises_save_and_cancel()
+    public async Task The_policy_page_raises_save()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
             var view = new TunnelPolicyView();
             view.Load(new TunnelPolicySnapshot("wg0", AutoReconnect: true, NetworkManagerDnsMode.Profile, []));
             TunnelPolicyInput? saved = null;
-            var cancelled = false;
             view.SaveRequested += input => saved = input;
-            view.CancelRequested += () => cancelled = true;
 
             Assert.True(view.HandleCommand("policy.save"));
             Assert.NotNull(saved);
             Assert.Equal("wg0", saved.Name);
+        });
+    }
+
+    [Fact]
+    public async Task The_policy_page_raises_cancel()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var view = new TunnelPolicyView();
+            view.Load(new TunnelPolicySnapshot("wg0", AutoReconnect: true, NetworkManagerDnsMode.Profile, []));
+            var cancelled = false;
+            view.CancelRequested += () => cancelled = true;
 
             Assert.True(view.HandleCommand("policy.cancel"));
             Assert.True(cancelled);
+        });
+    }
+
+    [Fact]
+    public async Task An_unknown_policy_command_is_ignored()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var view = new TunnelPolicyView();
+            view.Load(new TunnelPolicySnapshot("wg0", AutoReconnect: true, NetworkManagerDnsMode.Profile, []));
+
             Assert.False(view.HandleCommand("policy.nothing"));
         });
     }

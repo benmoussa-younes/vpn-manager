@@ -1,3 +1,4 @@
+using Core.Mvp.Services;
 using Core.Mvp.Views;
 
 namespace VpnManager.Core.Presentation;
@@ -35,11 +36,8 @@ public interface ITunnelListView : IView
     /// <summary>The operator submitted a policy from the policy page.</summary>
     event Action<TunnelPolicyInput> PolicySubmitted;
 
-    /// <summary>The operator asked to connect a tunnel.</summary>
-    event Action<string> StartRequested;
-
-    /// <summary>The operator asked to disconnect a tunnel.</summary>
-    event Action<string> StopRequested;
+    /// <summary>The operator asked to toggle the selected tunnel: connect when down, disconnect when up.</summary>
+    event Action<string> ToggleRequested;
 
     /// <summary>The operator asked to choose a file to import.</summary>
     event Action<string> ImportRequested;
@@ -148,4 +146,17 @@ public interface ITunnelListView : IView
 
     /// <summary>Shows and focuses the main window, so a dialog cannot stay hidden.</summary>
     void ShowWindow();
+
+    /// <summary>Restores the view's selection without raising a new selection intent.</summary>
+    /// <param name="name">The tunnel to select.</param>
+    void RestoreSelection(string name);
+
+    /// <summary>Gets whether the editor holds unsaved changes.</summary>
+    bool IsDirty { get; }
+
+    /// <summary>Asks whether to save the dirty editor before leaving it.</summary>
+    /// <param name="tunnelName">The tunnel whose editor is dirty.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>The operator's choice; the view raises the save event for <see cref="SavePromptChoice.Save"/>.</returns>
+    Task<SavePromptChoice> ConfirmSaveAsync(string tunnelName, CancellationToken cancellationToken = default);
 }

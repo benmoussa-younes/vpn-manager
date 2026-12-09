@@ -1,3 +1,4 @@
+using Core.Mvp.Services;
 using Core.Results;
 using VpnManager.Core.Presentation;
 
@@ -104,9 +105,7 @@ internal sealed class FakeTunnelView : ITunnelListView
 
     public event Action<TunnelRenameInput>? RenameSubmitted;
 
-    public event Action<string>? StartRequested;
-
-    public event Action<string>? StopRequested;
+    public event Action<string>? ToggleRequested;
 
     public event Action<string>? ImportRequested;
 
@@ -159,11 +158,7 @@ internal sealed class FakeTunnelView : ITunnelListView
         RenameSubmitted?.Invoke(input);
     }
 
-    /// <summary>Raises <see cref="StartRequested"/>.</summary>
-    internal void RequestStart(string name) => StartRequested?.Invoke(name);
-
-    /// <summary>Raises <see cref="StopRequested"/>.</summary>
-    internal void RequestStop(string name) => StopRequested?.Invoke(name);
+    internal void RequestToggle(string name) => ToggleRequested?.Invoke(name);
 
     /// <summary>Raises <see cref="ImportRequested"/>.</summary>
     internal void RequestImport(string path) => ImportRequested?.Invoke(path);
@@ -292,6 +287,17 @@ internal sealed class FakeTunnelView : ITunnelListView
     public void ShowError(CoreError error) => Error = error.Message;
 
     public void SetBusy(bool busy) => Busy = busy;
+
+    public bool IsDirty { get; set; }
+
+    internal string? RestoredSelection { get; private set; }
+
+    public void RestoreSelection(string name) => RestoredSelection = name;
+
+    internal SavePromptChoice SavePromptAnswer { get; set; } = SavePromptChoice.Discard;
+
+    public Task<SavePromptChoice> ConfirmSaveAsync(string tunnelName, CancellationToken cancellationToken = default) =>
+        Task.FromResult(SavePromptAnswer);
 
     private void RecordPeer(EditorPeerInput peer)
     {

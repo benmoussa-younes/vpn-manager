@@ -100,7 +100,7 @@ public sealed class MasterDetailIntegrationTests
     }
 
     [Fact]
-    public async Task Saving_the_dirty_prompt_keeps_the_edited_profile()
+    public async Task Saving_the_dirty_prompt_restores_the_previous_selection()
     {
         await HeadlessTestSession.RunAsync(async () =>
         {
@@ -111,14 +111,15 @@ public sealed class MasterDetailIntegrationTests
             await presenter.PendingOperation!;
             view.OpenEditor!.AddressesBox.Text = "10.10.0.20/32";
             Dispatcher.UIThread.RunJobs();
-            view.ShowTunnels([Row("wg0", "Up"), Row("wg1", "Down")], "wg0");
+            store.Files["wg1"] = AppTestData.SampleConfig;
+            await presenter.RefreshAsync();
 
             view.TunnelList.SelectedIndex = 1;
             Dispatcher.UIThread.RunJobs();
             await (presenter.PendingOperation ?? Task.CompletedTask);
 
-            Assert.Contains(store.Writes, write => write.Content.Contains("10.10.0.20/32", StringComparison.Ordinal));
             Assert.Equal(0, view.TunnelList.SelectedIndex);
+            Assert.Equal(1, host.DialogsService.SavePrompts);
         });
     }
 
@@ -199,14 +200,15 @@ public sealed class MasterDetailIntegrationTests
     {
         await HeadlessTestSession.RunAsync(async () =>
         {
-            var (view, presenter, _, _, host) = Build();
+            var (view, presenter, store, _, host) = Build();
             host.DialogsService.SavePromptAnswer = SavePromptChoice.Cancel;
             await presenter.RefreshAsync();
             Select(view, 0);
             await presenter.PendingOperation!;
             view.OpenEditor!.NameBox.Text = "edited";
             Dispatcher.UIThread.RunJobs();
-            view.ShowTunnels([Row("wg0", "Up"), Row("wg1", "Down")], "wg0");
+            store.Files["wg1"] = AppTestData.SampleConfig;
+            await presenter.RefreshAsync();
 
             view.TunnelList.SelectedIndex = 1;
             Dispatcher.UIThread.RunJobs();

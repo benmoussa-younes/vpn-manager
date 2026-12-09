@@ -257,8 +257,7 @@ public sealed class ConnectAndNotifyTests
         var notifier = new FakeNotifier();
         var presenter = new TunnelListPresenter(view, service, notifier: notifier);
 
-        view.RequestStart("wg0");
-        await (presenter.PendingOperation ?? Task.CompletedTask);
+        await presenter.StartAsync("wg0");
 
         Assert.Null(view.Error);
         Assert.Empty(notifier.Notifications);
@@ -278,8 +277,7 @@ public sealed class ConnectAndNotifyTests
         var notifier = new FakeNotifier();
         var presenter = new TunnelListPresenter(view, service, notifier: notifier);
 
-        view.RequestStop("wg0");
-        await (presenter.PendingOperation ?? Task.CompletedTask);
+        await presenter.StopAsync("wg0");
 
         Assert.Null(view.Error);
         Assert.Empty(notifier.Notifications);

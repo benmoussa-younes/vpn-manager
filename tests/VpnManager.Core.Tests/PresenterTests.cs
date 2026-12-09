@@ -157,18 +157,26 @@ public sealed class TunnelListPresenterTests
     }
 
     [Fact]
-    public void Adding_and_removing_peer_rows_is_delegated_to_the_view()
+    public void Adding_a_peer_row_is_delegated_to_the_view()
     {
         var context = CreateContext();
         context.Presenter.BeginCreate();
 
         context.View.RequestAddPeer();
+
         Assert.Single(context.View.AppendedPeers);
+    }
+
+    [Fact]
+    public void Removing_a_peer_row_is_delegated_to_the_view()
+    {
+        var context = CreateContext();
+        context.Presenter.BeginCreate();
+        context.View.RequestAddPeer();
 
         context.View.RequestRemovePeer(0);
-        Assert.Equal([0], context.View.RemovedPeerIndexes);
-
         context.View.RequestRemovePeer(5);
+
         Assert.Equal([0], context.View.RemovedPeerIndexes);
     }
 
@@ -489,16 +497,26 @@ public sealed class EditorInputMapperTests
     }
 
     [Fact]
-    public async Task Starting_or_stopping_a_read_only_service_reports_the_failure()
+    public async Task Starting_a_read_only_service_reports_the_failure()
     {
         var view = new FakeTunnelView();
         var service = new TunnelService(new FakeWireGuardConfigStore(), new FakeWireGuardRuntimeInspector(), readOnly: true);
         var presenter = new TunnelListPresenter(view, service);
 
         await presenter.StartAsync("wg0");
+
         Assert.NotNull(view.Error);
+    }
+
+    [Fact]
+    public async Task Stopping_a_read_only_service_reports_the_failure()
+    {
+        var view = new FakeTunnelView();
+        var service = new TunnelService(new FakeWireGuardConfigStore(), new FakeWireGuardRuntimeInspector(), readOnly: true);
+        var presenter = new TunnelListPresenter(view, service);
 
         await presenter.StopAsync("wg0");
+
         Assert.NotNull(view.Error);
     }
 

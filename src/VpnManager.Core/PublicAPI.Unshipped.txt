@@ -297,15 +297,17 @@ VpnManager.Core.Presentation.ITunnelListView.SetError(string? message) -> void
 VpnManager.Core.Presentation.ITunnelListView.SetStatus(string! message) -> void
 VpnManager.Core.Presentation.ITunnelListView.ShowEditor(VpnManager.Core.Presentation.EditorSnapshot! editor) -> void
 VpnManager.Core.Presentation.ITunnelListView.ShowPolicy(VpnManager.Core.Presentation.TunnelPolicySnapshot! snapshot) -> void
+VpnManager.Core.Presentation.ITunnelListView.RestoreSelection(string! name) -> void
 VpnManager.Core.Presentation.ITunnelListView.ShowRename(VpnManager.Core.Presentation.TunnelRenameSnapshot! snapshot) -> void
 VpnManager.Core.Presentation.ITunnelListView.ShowToast(string! message) -> void
 VpnManager.Core.Presentation.ITunnelListView.ShowTunnelTransfers(System.Collections.Generic.IReadOnlyDictionary<string!, VpnManager.Core.Presentation.TransferView!>! transfers) -> void
 VpnManager.Core.Presentation.ITunnelListView.ShowTunnels(System.Collections.Generic.IReadOnlyList<VpnManager.Core.Presentation.TunnelListItem!>! tunnels, string? selectedName) -> void
 VpnManager.Core.Presentation.ITunnelListView.ShowWindow() -> void
-VpnManager.Core.Presentation.ITunnelListView.StartRequested -> System.Action<string!>!
+VpnManager.Core.Presentation.ITunnelListView.ConfirmSaveAsync(string! tunnelName, System.Threading.CancellationToken cancellationToken = default(System.Threading.CancellationToken)) -> System.Threading.Tasks.Task<Core.Mvp.Services.SavePromptChoice>!
+VpnManager.Core.Presentation.ITunnelListView.IsDirty.get -> bool
 VpnManager.Core.Presentation.ITunnelListView.StateBackupRequested -> System.Action<string!>!
 VpnManager.Core.Presentation.ITunnelListView.StateRestoreRequested -> System.Action<string!>!
-VpnManager.Core.Presentation.ITunnelListView.StopRequested -> System.Action<string!>!
+VpnManager.Core.Presentation.ITunnelListView.ToggleRequested -> System.Action<string!>!
 VpnManager.Core.Presentation.ITunnelListView.TunnelSelected -> System.Action<string!>!
 VpnManager.Core.Presentation.ITunnelListView.UpdateEditorKeys(bool hasPrivateKey, string? publicKey) -> void
 VpnManager.Core.Presentation.TransferView
@@ -365,6 +367,7 @@ VpnManager.Core.Presentation.TunnelListPresenter.SelectAsync(string! name) -> Sy
 VpnManager.Core.Presentation.TunnelListPresenter.SelectedTunnel.get -> string?
 VpnManager.Core.Presentation.TunnelListPresenter.StartAsync(string! name) -> System.Threading.Tasks.Task!
 VpnManager.Core.Presentation.TunnelListPresenter.StopAsync(string! name) -> System.Threading.Tasks.Task!
+VpnManager.Core.Presentation.TunnelListPresenter.ToggleAsync(string! name) -> System.Threading.Tasks.Task!
 VpnManager.Core.Presentation.TunnelListPresenter.TunnelListPresenter(VpnManager.Core.Presentation.ITunnelListView! view, VpnManager.Core.Services.TunnelService! service, System.TimeProvider? timeProvider = null, VpnManager.Core.Runtime.INetworkCounterReader? counterReader = null, VpnManager.Core.Runtime.IRoutingPrerequisiteReader? routingPrerequisite = null, VpnManager.Core.Notifications.INotifier? notifier = null, VpnManager.Core.State.IOperationJournal? journal = null, VpnManager.Core.NetworkManager.IConnectivityReader? connectivity = null, Core.Diagnostics.IApplicationLogger? logger = null, VpnManager.Core.State.IApplicationStateStore? stateStore = null) -> void
 VpnManager.Core.Presentation.TunnelPolicyInput
 VpnManager.Core.Presentation.TunnelPolicyInput.<Clone>$() -> VpnManager.Core.Presentation.TunnelPolicyInput!

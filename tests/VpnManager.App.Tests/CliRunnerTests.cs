@@ -77,18 +77,24 @@ public sealed class CliRunnerTests
     }
 
     [Fact]
-    public async Task Connect_and_disconnect_use_the_network_manager_seam()
+    public async Task Connecting_uses_the_network_manager_seam()
     {
         var (runner, _, networkManager, _) = CreateRunner(withConnection: true);
 
-        using var connectOutput = new StringWriter();
-        Assert.Equal(0, await runner.RunAsync(CliOptions.Parse(["--connect", "wg0"]), connectOutput, TextWriter.Null));
+        using var output = new StringWriter();
+        Assert.Equal(0, await runner.RunAsync(CliOptions.Parse(["--connect", "wg0"]), output, TextWriter.Null));
         Assert.Equal("wg0", Assert.Single(networkManager.Activated));
-
-        using var disconnectOutput = new StringWriter();
-        Assert.Equal(0, await runner.RunAsync(CliOptions.Parse(["--disconnect", "wg0"]), disconnectOutput, TextWriter.Null));
-        Assert.Equal("wg0", Assert.Single(networkManager.Deactivated));
         Assert.Equal(("wg0", true, 0), networkManager.AutoConnectChanges[0]);
+    }
+
+    [Fact]
+    public async Task Disconnecting_uses_the_network_manager_seam()
+    {
+        var (runner, _, networkManager, _) = CreateRunner(withConnection: true);
+
+        using var output = new StringWriter();
+        Assert.Equal(0, await runner.RunAsync(CliOptions.Parse(["--disconnect", "wg0"]), output, TextWriter.Null));
+        Assert.Equal("wg0", Assert.Single(networkManager.Deactivated));
         Assert.Equal(("wg0", false, 0), networkManager.AutoConnectChanges[^1]);
     }
 

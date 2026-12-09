@@ -244,7 +244,7 @@ public sealed class DbusIntegrationTests
 
         // gnome-session waits for this answer: without it a logout or a shutdown
         // hangs until the timeout.
-        await Task.Delay(300);
+        await WaitUntilAsync(() => watcher.IsEnding, TimeSpan.FromSeconds(5));
         Assert.True(watcher.IsEnding, string.Join(",", manager.Received));
         Assert.True(await manager.Answer.WaitAsync(TimeSpan.FromSeconds(5)), string.Join(",", manager.Received));
         Assert.True(manager.AnswerAccepted);
@@ -286,7 +286,7 @@ public sealed class DbusIntegrationTests
         await closed.Task.WaitAsync(TimeSpan.FromSeconds(5));
 
         await EmitAsync("EndSession", "0");
-        await Task.Delay(150);
+        await WaitUntilAsync(() => Volatile.Read(ref endings) > 1, TimeSpan.FromMilliseconds(150));
         Assert.Equal(1, Volatile.Read(ref endings));
     }
 
@@ -501,6 +501,15 @@ public sealed class DbusIntegrationTests
     private static bool PrivateBus =>
         Environment.GetEnvironmentVariable("DBUS_SESSION_BUS_ADDRESS") is { Length: > 0 }
         && Environment.GetEnvironmentVariable("VPN_MANAGER_TEST_BUS") == "1";
+
+    private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout)
+    {
+        var until = DateTime.UtcNow + timeout;
+        while (!condition() && DateTime.UtcNow < until)
+        {
+            await Task.Delay(10);
+        }
+    }
 
     private static async Task<(int ExitCode, string Output, string Error)> RunRawAsync(string typedArgument)
     {

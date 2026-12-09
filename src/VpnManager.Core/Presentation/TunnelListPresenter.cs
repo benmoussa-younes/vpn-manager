@@ -1,6 +1,7 @@
 using System.Globalization;
 using Core.Diagnostics;
 using Core.Mvp.Presenters;
+using Core.Mvp.Services;
 using Core.Primitives;
 using Core.Results;
 using VpnManager.Core.Configuration;
@@ -90,10 +91,9 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
 
         view.RefreshRequested += () => RunGuarded(RefreshAsync);
         view.TunnelSelected += name => RunGuarded(() => SelectAsync(name));
-        view.CreateRequested += BeginCreate;
+        view.CreateRequested += () => RunGuarded(BeginCreateAsync);
         view.DeleteRequested += name => RunGuarded(() => DeleteAsync(name));
-        view.StartRequested += name => RunGuarded(() => StartAsync(name));
-        view.StopRequested += name => RunGuarded(() => StopAsync(name));
+        view.ToggleRequested += name => RunGuarded(() => ToggleAsync(name));
         view.ImportRequested += path => RunGuarded(() => ImportAsync(path));
         view.ProfileTextPasted += text => RunGuarded(() => BeginCreateFromTextAsync(text));
         view.ExportRequested += path => RunGuarded(() => ExportAsync(path));
@@ -272,12 +272,44 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
         View.SetStatus(summaries.Count == 1 ? "1 tunnel." : $"{summaries.Count} tunnels.");
     }
 
+    /// <summary>Connects a down tunnel or disconnects an up tunnel.</summary>
+    /// <param name="name">The tunnel name.</param>
+    /// <returns>A task that completes when the operation has finished.</returns>
+    public async Task ToggleAsync(string name)
+    {
+        var row = _lastSummaries?
+            .FirstOrDefault(summary => string.Equals(summary.Name, name, StringComparison.Ordinal));
+        if (row is null)
+        {
+            return;
+        }
+
+        if (row.State == TunnelState.Up)
+        {
+            await StopAsync(name).ConfigureAwait(true);
+            return;
+        }
+
+        await StartAsync(name).ConfigureAwait(true);
+    }
+
     /// <summary>Records the operator's selection and resets the transfer display.</summary>
     /// <param name="name">The tunnel name.</param>
     /// <returns>A completed task.</returns>
     public async Task SelectAsync(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
+
+        var previous = _selectedName;
+        if (View.IsDirty && previous is not null && !string.Equals(previous, name, StringComparison.Ordinal))
+        {
+            var choice = await View.ConfirmSaveAsync(previous).ConfigureAwait(true);
+            if (choice != SavePromptChoice.Discard)
+            {
+                RestoreSelection(previous);
+                return;
+            }
+        }
 
         _selectedName = name;
         var summary = _lastSummaries?.FirstOrDefault(row => string.Equals(row.Name, name, StringComparison.Ordinal));
@@ -377,6 +409,22 @@ public sealed class TunnelListPresenter : PresenterBase<ITunnelListView>
     private static string FormatBytes(long bytes) => ByteSize.FromBytes(bytes).ToHumanString();
 
     private readonly record struct TransferSample(long Received, long Sent, DateTimeOffset At);
+
+    private async Task BeginCreateAsync()
+    {
+        if (View.IsDirty && _selectedName is not null)
+        {
+            var choice = await View.ConfirmSaveAsync(_selectedName).ConfigureAwait(true);
+            if (choice != SavePromptChoice.Discard)
+            {
+                return;
+            }
+        }
+
+        BeginCreate();
+    }
+
+    private void RestoreSelection(string name) => View.RestoreSelection(name);
 
     /// <summary>Opens a blank editor.</summary>
     public void BeginCreate()

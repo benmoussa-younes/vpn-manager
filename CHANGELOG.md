@@ -44,6 +44,13 @@ and this project adheres to
 - The application tests use sentence names; the D-Bus suite runs on a private
   bus with per-test directories; the state transfer and the shutdown use the
   presenter base.
+- The view is passive: the presenter decides the connect/disconnect toggle, the
+  dirty-save prompt and the read-only outcome; the view only displays and raises
+  intents. The file pickers no longer filter extensions; the profile parser
+  validates the content.
+- The application tests are split into one-behaviour cases; the operation
+  journal covers connect, disconnect, save, rename and policy; the D-Bus waits
+  are condition waits.
 
 ### Fixed
 
@@ -72,6 +79,8 @@ and this project adheres to
   `Core.Diagnostics`.
 - The hardcoded `0.1.0` tree version check; the packaging route owns the version
   comparison.
+- The view's `StartRequested`/`StopRequested` events; `ToggleRequested` is the
+  one connect intent.
 
 ## [0.1.0] - 2026-11-22
 

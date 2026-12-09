@@ -115,7 +115,7 @@ public sealed class TunnelListViewTests
     }
 
     [Fact]
-    public async Task An_unsaved_form_asks_before_the_selection_moves()
+    public async Task An_unsaved_form_selection_raises_the_selection_intent()
     {
         await HeadlessTestSession.RunAsync(() =>
         {
@@ -126,31 +126,14 @@ public sealed class TunnelListViewTests
             view.ShowEditor(Snapshot());
             view.OpenEditor!.NameBox.Text = "wg0-edited";
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+            string? selected = null;
+            view.TunnelSelected += name => selected = name;
 
             view.TunnelList.SelectedIndex = 1;
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
 
-            Assert.Equal(1, host.DialogsService.SavePrompts);
-        });
-    }
-
-    [Fact]
-    public async Task A_read_only_session_refuses_the_mutating_commands()
-    {
-        await HeadlessTestSession.RunAsync(() =>
-        {
-            var host = new FakeApplicationHost();
-            var view = new TunnelListView();
-            view.AttachHost(host);
-            view.SetReadOnly(true);
-
-            view.HandleCommand("new");
-            view.HandleCommand("delete");
-            view.HandleCommand("restore");
-
-            Assert.Equal(3, host.NotificationsService.Toasts.Count);
-            Assert.All(host.NotificationsService.Toasts, toast => Assert.Contains("Read-only", toast.Message, StringComparison.Ordinal));
-            Assert.Contains(host.NotificationsService.Banners, banner => banner.Message.Contains("Read-only", StringComparison.Ordinal));
+            Assert.Equal("wg1", selected);
+            Assert.Equal(0, host.DialogsService.SavePrompts);
         });
     }
 
@@ -171,7 +154,7 @@ public sealed class TunnelListViewTests
             view.HandleDrop(["/tmp/a.conf", "/tmp/not-a-profile.txt"]);
 
             Assert.Equal(1, refreshed);
-            Assert.Equal(["/tmp/a.conf"], imported);
+            Assert.Equal(["/tmp/a.conf", "/tmp/not-a-profile.txt"], imported);
         });
     }
 
@@ -241,6 +224,17 @@ public sealed class TunnelListViewTests
             var request = Assert.Single(host.DialogsService.Requests);
             Assert.Contains("disconnect", request.Body, StringComparison.OrdinalIgnoreCase);
             Assert.Equal(string.Empty, request.AlternativeLabel);
+        });
+    }
+
+    [Fact]
+    public async Task Closing_can_stay_open_when_the_disconnect_is_refused()
+    {
+        await HeadlessTestSession.RunAsync(async () =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
 
             host.DialogsService.Confirm = ConfirmResult.Alternative;
             Assert.False(await view.ConfirmCloseAsync(["wg0"]));
