@@ -118,7 +118,7 @@ internal static class Program
             stateHome = Path.Combine(home, ".local", "state");
         }
 
-        var directory = Path.Combine(stateHome, "vpn-manager", "run");
+        var directory = Path.Combine(stateHome, "benmoussa", "vpn-manager", "run");
         Directory.CreateDirectory(directory);
         File.SetUnixFileMode(
             directory,

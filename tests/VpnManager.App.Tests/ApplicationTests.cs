@@ -97,6 +97,10 @@ public sealed class ApplicationTests
 
             Assert.NotNull(directory);
             Assert.StartsWith(root, directory, StringComparison.Ordinal);
+            Assert.EndsWith(
+                Path.Combine("benmoussa", "vpn-manager", "run"),
+                directory,
+                StringComparison.Ordinal);
             Assert.Equal(directory, Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR"));
             Assert.Equal(
                 UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute,
