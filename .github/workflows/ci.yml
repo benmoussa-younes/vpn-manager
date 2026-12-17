@@ -25,7 +25,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
@@ -39,7 +39,7 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
@@ -56,79 +56,20 @@ jobs:
           actionlint .github/workflows/*.yml
           pipx run yamllint==1.37.1 -c .yamllint --strict .github/workflows
 
-  build-test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
+  gate:
+    uses: ./.github/workflows/gate.yml
     permissions:
       contents: read
+
+  build-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    needs: gate
+    if: always()
+    permissions: {}
     steps:
-      - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - name: Set up .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
-        with:
-          global-json-file: global.json
-          cache: true
-          cache-dependency-path: |
-            Directory.Packages.props
-            global.json
-            **/*.csproj
-
-      - name: Core at the pin
-        run: |
-          pin="$(cat CORE_VERSION)"
-          commit="$(cat CORE_COMMIT)"
-          mkdir -p build-dependencies
-          git clone --branch "$pin" --depth 1 https://github.com/benmoussa-younes/core.git build-dependencies/core
-          test "$(git -C build-dependencies/core describe --tags --exact-match)" = "$pin"
-          test "$(git -C build-dependencies/core rev-parse HEAD)" = "$commit"
-
-      - name: Scripts interpreter
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/scripts.tar.gz" \
-            https://github.com/benmoussa-younes/scripts/releases/download/v0.3.0/scripts_0.3.0_linux-x64.tar.gz
-          echo "ceb83ff59e226644d0b12dbebbfe751145e36118175e055c5e1eead9adb0c7a8  $RUNNER_TEMP/scripts.tar.gz" | sha256sum -c -
-          tar -xzf "$RUNNER_TEMP/scripts.tar.gz" -C "$RUNNER_TEMP"
-          sudo install -m 0755 "$RUNNER_TEMP/scripts-0.3.0/scripts" /usr/local/bin/scripts
-
-      - name: Gate syntax
-        run: |
-          for program in tools/scripts/binaries/*.scs; do
-            scripts check --deny-warnings "$program"
-            scripts format --check "$program"
-          done
-          for module in tools/scripts/modules/*.scs; do
-            scripts check --module "$module"
-            scripts format --check "$module"
-          done
-          scripts check --deny-warnings tools/sbom.scs
-          scripts format --check tools/sbom.scs
-
-      - name: Gate prerequisites
-        run: >
-          sudo apt-get update &&
-          sudo apt-get install -y --no-install-recommends
-          clang zlib1g-dev dbus libglib2.0-bin shellcheck
-
-      - name: Gate dependencies
-        run: |
-          pipx install reuse==5.0.2
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
-      - name: Gate
-        run: scripts run tools/scripts/binaries/gate.scs all --log gate.log
-
-      - name: Upload the gate log
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: gate-log
-          if-no-files-found: ignore
-          retention-days: 7
-          path: gate.log
+      - name: Require the gate result
+        run: test "${{ needs.gate.result }}" = "success"
 
   aot-publish:
     runs-on: ubuntu-latest
@@ -138,12 +79,12 @@ jobs:
       contents: read
     steps:
       - name: Checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@v7.0.1
         with:
           persist-credentials: false
 
       - name: Set up .NET
-        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        uses: actions/setup-dotnet@v6.1.0
         with:
           global-json-file: global.json
           cache: true

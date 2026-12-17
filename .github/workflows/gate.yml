@@ -1,0 +1,225 @@
+name: Gate
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        required: false
+        type: string
+        default: ''
+      fetch_depth:
+        required: false
+        type: number
+        default: 1
+      release:
+        required: false
+        type: boolean
+        default: false
+      tag:
+        required: false
+        type: string
+        default: ''
+
+permissions: {}
+
+env:
+  DOTNET_SYSTEM_GLOBALIZATION_INVARIANT: "1"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
+  TMPDIR: /tmp
+
+jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          ref: ${{ inputs.ref || github.sha }}
+          fetch-depth: ${{ inputs.fetch_depth }}
+          persist-credentials: false
+
+      - name: Set up .NET
+        uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+          cache: true
+          cache-dependency-path: |
+            Directory.Packages.props
+            global.json
+            **/*.csproj
+
+      - name: Core at the pin
+        run: |
+          pin="$(cat CORE_VERSION)"
+          commit="$(cat CORE_COMMIT)"
+          mkdir -p build-dependencies
+          git clone --branch "$pin" --depth 1 https://github.com/benmoussa-younes/core.git build-dependencies/core
+          test "$(git -C build-dependencies/core describe --tags --exact-match)" = "$pin"
+          test "$(git -C build-dependencies/core rev-parse HEAD)" = "$commit"
+
+      - name: Scripts interpreter
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/scripts.tar.gz" \
+            https://github.com/benmoussa-younes/scripts/releases/download/v0.3.0/scripts_0.3.0_linux-x64.tar.gz
+          echo "ceb83ff59e226644d0b12dbebbfe751145e36118175e055c5e1eead9adb0c7a8  $RUNNER_TEMP/scripts.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/scripts.tar.gz" -C "$RUNNER_TEMP"
+          sudo install -m 0755 "$RUNNER_TEMP/scripts-0.3.0/scripts" /usr/local/bin/scripts
+
+      - name: Gate syntax
+        run: |
+          for program in tools/scripts/binaries/*.scs; do
+            scripts check --deny-warnings "$program"
+            scripts format --check "$program"
+          done
+          for module in tools/scripts/modules/*.scs; do
+            scripts check --module "$module"
+            scripts format --check "$module"
+          done
+          scripts check --deny-warnings tools/sbom.scs
+          scripts format --check tools/sbom.scs
+
+      - name: Gate prerequisites
+        run: >
+          sudo apt-get update &&
+          sudo apt-get install -y --no-install-recommends
+          clang zlib1g-dev libfontconfig1 lintian dbus libglib2.0-bin shellcheck
+
+      - name: Gate dependencies
+        run: |
+          pipx install reuse==5.0.2
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Gate, including the Native AOT proof
+        run: scripts run tools/scripts/binaries/gate.scs all --log gate.log
+
+      - name: Upload the gate log
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: gate-log
+          if-no-files-found: ignore
+          retention-days: 7
+          path: gate.log
+
+      - name: Verify tag matches VersionPrefix
+        if: inputs.release
+        run: |
+          version="$(dotnet msbuild src/VpnManager.App/VpnManager.App.csproj -getProperty:VersionPrefix -nologo)"
+          test "$version" = "${TAG#v}"
+
+      - name: Verify the release tag is signed and on main
+        if: inputs.release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          ref="$GITHUB_REF"
+          if [ "${ref#refs/tags/}" = "$ref" ]; then
+            ref="refs/tags/${TAG}"
+          fi
+          api_path="repos/${GH_REPO}/git"
+          api_ref="${ref#refs/}"
+          object_type="$(gh api "${api_path}/ref/${api_ref}" \
+            -q .object.type)"
+          object_sha="$(gh api "${api_path}/ref/${api_ref}" \
+            -q .object.sha)"
+          case "$object_type" in
+            tag)
+              verified="$(gh api "${api_path}/tags/${object_sha}" \
+                -q .verification.verified)"
+              ;;
+            commit)
+              verified="$(gh api "${api_path}/commits/${object_sha}" \
+                -q .verification.verified)"
+              ;;
+            *)
+              echo "TAG_OBJECT_UNEXPECTED: ${ref} is a ${object_type}" >&2
+              exit 1
+              ;;
+          esac
+          if [ "$verified" != "true" ]; then
+            echo "TAG_SIGNATURE_UNVERIFIED: ${ref} is not verified" >&2
+            exit 1
+          fi
+          head_sha="$(git rev-parse HEAD)"
+          tag_sha="$(git rev-list -n1 "${TAG}")"
+          if [ "$head_sha" != "$tag_sha" ]; then
+            echo "TAG_CHECKOUT_MISMATCH: HEAD ${head_sha} is not ${ref}" >&2
+            exit 1
+          fi
+          git fetch --no-tags origin \
+            "+refs/heads/main:refs/remotes/origin/main"
+          if ! git merge-base --is-ancestor "$head_sha" origin/main; then
+            echo "TAG_NOT_ON_MAIN: ${head_sha} is not on origin/main" >&2
+            exit 1
+          fi
+
+      - name: Build the Debian package in Debian trixie
+        if: inputs.release
+        run: |
+          dotnet_root="$(dirname "$(readlink -f "$(command -v dotnet)")")"
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -w /workspace \
+            -v "$dotnet_root:/dotnet:ro" \
+            -e DOTNET_ROOT=/dotnet \
+            -e PATH=/dotnet:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+            -e DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 \
+            debian:trixie@sha256:3cda3ca472ce45507a5109c6a3907093e24d9ae67d55954c9a07a45665dafba2 \
+            sh -c '
+              apt-get update &&
+              apt-get install -y --no-install-recommends \
+                clang zlib1g-dev libfontconfig1 dpkg binutils \
+                findutils gzip ca-certificates &&
+              packaging/build-deb.sh
+            '
+          sudo chown -R "$(id -u):$(id -g)" artifacts
+
+      - name: Verify the Debian package
+        if: inputs.release
+        run: |
+          deb="$(ls artifacts/*.deb)"
+          root="$(mktemp -d)"
+          dpkg-deb -x "$deb" "$root"
+          "$root/usr/lib/vpn-manager/vpn-manager" --self-test
+          test "$(stat -c %a "$root/usr/lib/vpn-manager/vpn-manager")" = 755
+          test "$(stat -c %a "$root/usr/lib/vpn-manager/vpn-manager-helper")" = 755
+          test ! -u "$root/usr/lib/vpn-manager/vpn-manager-helper"
+          lintian --fail-on error "$deb"
+
+      - name: Verify the release gate
+        if: inputs.release
+        run: scripts run tools/scripts/binaries/gate.scs release --tag "$TAG"
+
+      - name: Source archive
+        if: inputs.release
+        run: |
+          mkdir -p artifacts
+          prefix="vpn-manager-${TAG}"
+          git archive --format=tar.gz --prefix="${prefix}/" \
+            -o "artifacts/${prefix}-src.tar.gz" HEAD
+
+      - name: SBOM
+        if: inputs.release
+        run: pipx run reuse==5.0.2 spdx > artifacts/vpn-manager.spdx
+
+      - name: Checksums
+        if: inputs.release
+        run: |
+          cd artifacts
+          sha256sum ./*.deb ./*-src.tar.gz ./*.spdx > SHA256SUMS
+
+      - name: Upload release assets
+        if: inputs.release
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: release-assets
+          if-no-files-found: error
+          retention-days: 7
+          path: artifacts/*
