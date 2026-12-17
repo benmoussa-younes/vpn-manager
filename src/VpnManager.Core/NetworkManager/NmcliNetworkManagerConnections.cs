@@ -319,7 +319,7 @@ public sealed class NmcliNetworkManagerConnections : INetworkManagerConnections
                 "ipv4.dns-search", string.Join(',', domains),
                 "ipv4.ignore-auto-dns", "yes",
                 "ipv4.dns-priority", "-50",
-                "connection.dns-over-tls", "1",
+                "connection.dns-over-tls", "0",
             ]);
 
             if (includeIpv6)
@@ -425,9 +425,25 @@ public sealed class NmcliNetworkManagerConnections : INetworkManagerConnections
         }
 
         var result = await RunAsync(["connection", verb, connectionName], cancellationToken).ConfigureAwait(false);
-        return result.TryGetValue(out _)
+        if (!result.TryGetValue(out _))
+        {
+            return Result<string>.Failure(result.Error);
+        }
+
+        var listed = await RunAsync(["-t", "-f", "NAME,TYPE,ACTIVE", "connection", "show"], cancellationToken).ConfigureAwait(false);
+        if (!listed.TryGetValue(out var output))
+        {
+            return Result<string>.Failure(listed.Error);
+        }
+
+        var activate = string.Equals(verb, "up", StringComparison.Ordinal);
+        var entry = NetworkManagerConnectionParser
+            .ParseConnectionList(output)
+            .FirstOrDefault(item => string.Equals(item.Name, connectionName, StringComparison.Ordinal));
+        var active = entry?.IsActive ?? false;
+        return active == activate
             ? Result<string>.Success(connectionName)
-            : Result<string>.Failure(result.Error);
+            : Result<string>.Failure(WireGuardErrors.NetworkManagerStateUnchanged(connectionName, activate));
     }
 
     private async Task<Result<string>> RunAsync(IReadOnlyList<string> arguments, CancellationToken cancellationToken)
@@ -449,10 +465,19 @@ public sealed class NmcliNetworkManagerConnections : INetworkManagerConnections
             return Result<string>.Failure(WireGuardErrors.NetworkManagerUnavailable());
         }
 
-        return result.ExitCode == 0
-            ? Result<string>.Success(result.StandardOutput)
+        if (result.ExitCode == 0)
+        {
+            return Result<string>.Success(result.StandardOutput);
+        }
+
+        return IsAuthorizationFailure(result.StandardError)
+            ? Result<string>.Failure(WireGuardErrors.NetworkManagerUnauthorized())
             : Result<string>.Failure(WireGuardErrors.NetworkManagerFailed(Describe(arguments), result.ExitCode, result.StandardError));
     }
+
+    private static bool IsAuthorizationFailure(string standardError) =>
+        standardError.Contains("Insufficient privileges", StringComparison.OrdinalIgnoreCase)
+        || standardError.Contains("Not authorized", StringComparison.OrdinalIgnoreCase);
 
     private static string Describe(IReadOnlyList<string> arguments) =>
         string.Join(' ', new[] { Executable }.Concat(arguments));

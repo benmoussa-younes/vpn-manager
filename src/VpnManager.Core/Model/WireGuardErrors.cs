@@ -60,6 +60,16 @@ public static class WireGuardErrors
             $"'{command}' exited with code {exitCode}: {detail}");
     }
 
+    public static CoreError NetworkManagerStateUnchanged(string name, bool activate) => new(
+        WireGuardErrorCodes.NetworkManagerFailed,
+        activate
+            ? $"NetworkManager did not bring the connection '{name}' up; it is still inactive."
+            : $"NetworkManager did not take the connection '{name}' down; it is still active.");
+
+    public static CoreError NetworkManagerUnauthorized() => new(
+        WireGuardErrorCodes.NetworkManagerFailed,
+        "NetworkManager refused the change because this session is not authorized. Run the command from the active desktop session so the polkit rule can authorize the user.");
+
     public static CoreError NetworkManagerInvalidConnection(string name) => new(
         WireGuardErrorCodes.NetworkManagerInvalidConnection,
         $"NetworkManager connection '{name}' is not a safe command argument.");
@@ -76,9 +86,9 @@ public static class WireGuardErrors
         WireGuardErrorCodes.NetworkManagerManaged,
         $"Tunnel '{name}' is a NetworkManager connection; it is provisioned with the workstation and is not a wg-quick file.");
 
-    public static CoreError ReadOnly(string operation) => new(
+    public static CoreError ReadOnly() => new(
         WireGuardErrorCodes.ReadOnly,
-        $"The session is read-only: '{operation}' is not allowed.");
+        "The session is read-only; this change is not allowed.");
 
     public static CoreError TunnelAlreadyConnected(string active, string requested) => new(
         WireGuardErrorCodes.TunnelAlreadyConnected,

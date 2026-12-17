@@ -1,5 +1,6 @@
 using Core.Results;
 using VpnManager.Core.Model;
+using VpnManager.Core.NetworkManager;
 using VpnManager.Core.State;
 
 namespace VpnManager.Core.Tests.Fakes;
@@ -16,14 +17,20 @@ internal sealed class FakeApplicationStateStore : IApplicationStateStore
         ? Result<ApplicationState>.Failure(new CoreError("test.state_load", "the state could not be read"))
         : Result<ApplicationState>.Success(State);
 
-    internal void SeedCreated(string name, TunnelScope scope = TunnelScope.User)
+    internal void SeedCreated(string name, TunnelScope scope = TunnelScope.User, NetworkManagerDnsMode? dnsMode = null)
     {
+        var entry = new TunnelStateEntry { Name = name, Scope = scope, Source = "created" };
+        if (dnsMode is { } mode)
+        {
+            entry = entry with { DnsMode = mode };
+        }
+
         State = State with
         {
             Tunnels =
             [
                 .. State.Tunnels,
-                new TunnelStateEntry { Name = name, Scope = scope, Source = "created" },
+                entry,
             ],
         };
     }

@@ -59,8 +59,7 @@ action goes through the fixed polkit helper.
 |---|---|
 | ![A selected imported profile: the sidebar, the read-only pane, the one action row, the bandwidth card and the policy card](assets/screenshots/master-detail.png) | ![The new tunnel form](assets/screenshots/new-tunnel.png) |
 
-No private key is displayed; the endpoint and the public keys are the ones the
-provider issued for the test device.
+No private key is displayed; the endpoint and the public keys are placeholders.
 
 ## What it is not
 
@@ -147,7 +146,7 @@ GUI never elevates; `--fix-sysctl` is the one explicit helper action.
 | `~/.config/benmoussa/vpn-manager/` | The profiles the operator owns (owner-only, `0600`). |
 | `~/.local/state/benmoussa/vpn-manager/` | State, appearance preferences, application log, operation journal and crash log. |
 | `$XDG_RUNTIME_DIR/benmoussa-vpn-manager.socket` | The single-instance claim; the runtime directory is already per-user. |
-| `$XDG_STATE_HOME/vpn-manager/run` | The run directory when `XDG_RUNTIME_DIR` is not set; it holds the same socket. |
+| `$XDG_STATE_HOME/benmoussa/vpn-manager/run` | The run directory when `XDG_RUNTIME_DIR` is not set; it holds the same socket. |
 
 A private key lives in the profile file (owner-only) and in memory while an
 import or an export runs. It is never displayed, logged or passed as a
@@ -167,7 +166,7 @@ in the previous state directory and are rebuilt as the client runs.
 
 ## Build from source
 
-The product consumes **Core v0.4.2** as source: core is not a NuGet package, and
+The product consumes **Core v0.5.0** as source: core is not a NuGet package, and
 the tag and commit are pinned in [`CORE_VERSION`](CORE_VERSION) and
 [`CORE_COMMIT`](CORE_COMMIT). It lives in a gitignored clone at
 `build-dependencies/core`, never in a sibling checkout:

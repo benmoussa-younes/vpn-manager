@@ -504,9 +504,28 @@ public sealed class TunnelListViewTests
             view.ShowTunnels([], null);
 
             Assert.Equal("Import a profile\u2026", view.EmptyStateView.ActionLabel);
-            view.EmptyStateView.ActionButton.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            var panel = Assert.IsType<StackPanel>(view.EmptyStateView.Content);
+            Assert.Single(panel.Children.OfType<Button>()).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
             await Task.Yield();
             Assert.Equal(["/tmp/a.conf"], imported);
+        });
+    }
+
+    [Fact]
+    public async Task The_empty_state_asks_to_select_a_profile_when_profiles_exist()
+    {
+        await HeadlessTestSession.RunAsync(() =>
+        {
+            var host = new FakeApplicationHost();
+            var view = new TunnelListView();
+            view.AttachHost(host);
+
+            view.ShowTunnels([Row("wg0", "Up")], null);
+
+            Assert.Equal("No tunnel selected", view.EmptyStateView.Heading);
+            Assert.Contains("sidebar", view.EmptyStateView.Detail, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(string.Empty, view.EmptyStateView.ActionLabel);
+            Assert.True(view.EmptyStateView.IsVisible);
         });
     }
 

@@ -382,6 +382,50 @@ public sealed class TunnelServiceTests
     }
 
     [Fact]
+    public async Task Connecting_an_unknown_profile_reports_not_found_even_when_another_is_up()
+    {
+        var networkManager = new FakeNetworkManagerConnections();
+        networkManager.Connections.Add(new NetworkManagerConnection("vpnA", "wgA", IsActive: true, Permissions: ["user:operator"]));
+        var service = new TunnelService(
+            new FakeWireGuardConfigStore(),
+            new FakeWireGuardRuntimeInspector(),
+            TunnelScope.User,
+            networkManager: networkManager,
+            networkManagerOwner: "operator");
+
+        var result = await service.StartAsync("missing");
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(WireGuardErrorCodes.ConfigNotFound, result.Error.Code);
+        Assert.Empty(networkManager.Activated);
+    }
+
+    [Fact]
+    public async Task Stopping_reports_when_the_autoconnect_change_is_refused()
+    {
+        var store = new FakeWireGuardConfigStore();
+        store.Files["wg0"] = TestData.SampleConfigText;
+        var networkManager = new FakeNetworkManagerConnections
+        {
+            PolicyError = new CoreError(WireGuardErrorCodes.NetworkManagerFailed, "autoconnect was refused"),
+        };
+        networkManager.Connections.Add(new NetworkManagerConnection("wg0", "wg0", true, ["user:alice"]));
+        var service = new TunnelService(
+            store,
+            new FakeWireGuardRuntimeInspector(),
+            TunnelScope.User,
+            new FakeApplicationStateStore(),
+            networkManager,
+            "alice");
+
+        var result = await service.StopAsync("wg0");
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(WireGuardErrorCodes.NetworkManagerFailed, result.Error.Code);
+        Assert.Equal(["wg0"], networkManager.Deactivated);
+    }
+
+    [Fact]
     public async Task Connecting_a_second_tunnel_is_refused_while_another_is_up()
     {
         var networkManager = new FakeNetworkManagerConnections();

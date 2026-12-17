@@ -39,9 +39,9 @@ nothing tracked and keeps its publish and log trees under
 
 ## Core
 
-Core is source-only and pinned by [`CORE_VERSION`](CORE_VERSION) (`v0.4.2`) and
+Core is source-only and pinned by [`CORE_VERSION`](CORE_VERSION) (`v0.5.0`) and
 [`CORE_COMMIT`](CORE_COMMIT)
-(`5457859597abe7c4ab15a6699bf833968236a7ff`). It is never a NuGet package, never
+(`1bbdf4ebc280e4b31893623800cc3488d56e51b4`). It is never a NuGet package, never
 vendored and never the developer's sibling checkout. A gitignored clone at
 `build-dependencies/core` is the only source:
 
@@ -94,9 +94,9 @@ cannot change what this repository builds.
 
 ## Repository facts
 
-- Product version `0.2.0`; licence `GPL-3.0-or-later`; documentation
+- Product version `0.3.0`; licence `GPL-3.0-or-later`; documentation
   `CC-BY-SA-4.0`.
-- Core pin `v0.4.2`; the desktop id is `vpn-manager`; the XDG namespace is
+- Core pin `v0.5.0`; the desktop id is `vpn-manager`; the XDG namespace is
   `benmoussa/vpn-manager`. The session D-Bus service and polkit actions use
   `com.bit-crafts` (the reverse-DNS of the owned `bit-crafts.com` domain); the
   two namespaces are intentional and must not be unified.
@@ -116,6 +116,7 @@ cannot change what this repository builds.
 ## Commits and releases
 
 - One branch per task, `work/<slug>`; one concern per commit; English, imperative subject; the body says why.
+- Delegated under the skill gates: branch push, auto-merge after a fresh review bound to the head sha with all checks green, signed-tag release and pending-deployment approval per `OWNER.md`; any missing precondition stops for the owner.
 - A change lands on `main` only when the gate prints `VERDICT: PASS`; the owner
   reviews the pull request and orders the release.
 

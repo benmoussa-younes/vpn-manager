@@ -1,4 +1,4 @@
-.TH VPN-MANAGER 1 "2026-12-09" "VPN Manager 0.2.0" "User Commands"
+.TH VPN-MANAGER 1 "2026-12-17" "VPN Manager 0.3.0" "User Commands"
 .SH NAME
 vpn-manager \- manage WireGuard tunnels for the current user
 .SH SYNOPSIS
@@ -76,7 +76,9 @@ The application state, its log, its operation journal and its crash log.
 The single-instance claim. When
 .I XDG_RUNTIME_DIR
 is not set, the run directory falls back to
-.IR ~/.local/state/vpn-manager/run .
+.IR $XDG_STATE_HOME/benmoussa/vpn-manager/run
+or, when that variable is unset,
+.IR ~/.local/state/benmoussa/vpn-manager/run .
 .SH SEE ALSO
 .BR nmcli (1),
 .BR wg (8),

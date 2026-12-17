@@ -153,6 +153,7 @@ public sealed class MasterDetailIntegrationTests
             Assert.False(view.OpenEditor!.IsVisible);
             Assert.False(view.PolicyView.IsVisible);
             Assert.False(view.DisplayCardVisible);
+            Assert.True(view.SummaryCardVisible);
             Assert.True(view.ConnectButton.IsEnabled);
         });
     }

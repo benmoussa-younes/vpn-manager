@@ -273,15 +273,19 @@ public sealed class NmcliNetworkManagerConnectionsTests
     [Fact]
     public async Task Activating_passes_the_verb_and_the_connection_id()
     {
-        var runner = new FakeProcessRunner(_ => ProcessResult.Completed(0, string.Empty, string.Empty));
+        var runner = new FakeProcessRunner(request =>
+            request.Arguments.Contains("up", StringComparer.Ordinal)
+                ? ProcessResult.Completed(0, "work-vpn\n", string.Empty)
+                : ProcessResult.Completed(0, "work-vpn:wireguard:yes\n", string.Empty));
         var connections = new NmcliNetworkManagerConnections(runner);
 
         var result = await connections.ActivateAsync("work-vpn");
 
         Assert.True(result.IsSuccess);
-        var request = Assert.Single(runner.Requests);
+        var request = runner.Requests[0];
         Assert.Equal("nmcli", request.FileName);
         Assert.Equal(["connection", "up", "work-vpn"], request.Arguments);
+        Assert.Equal(2, runner.Requests.Count);
     }
 
     [Fact]
@@ -436,7 +440,7 @@ public sealed class NmcliNetworkManagerConnectionsTests
     }
 
     [Fact]
-    public async Task A_profile_dns_mode_lets_resolved_fall_back_to_plain_dns()
+    public async Task A_profile_dns_mode_disables_dns_over_tls_for_plain_resolvers()
     {
         var runner = new FakeProcessRunner(_ => ProcessResult.Completed(0, string.Empty, string.Empty));
         var connections = new NmcliNetworkManagerConnections(runner);
@@ -451,7 +455,7 @@ public sealed class NmcliNetworkManagerConnectionsTests
         Assert.True(result.IsSuccess);
         var modify = Assert.Single(runner.Requests, request => request.Arguments.Contains("modify"));
         var command = string.Join(' ', modify.Arguments);
-        Assert.Contains("connection.dns-over-tls 1", command, StringComparison.Ordinal);
+        Assert.Contains("connection.dns-over-tls 0", command, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -593,6 +597,107 @@ public sealed class NmcliNetworkManagerConnectionsTests
         Assert.Contains("connection modify work-vpn", command, StringComparison.Ordinal);
         Assert.Contains("connection.autoconnect yes", command, StringComparison.Ordinal);
         Assert.Contains("connection.autoconnect-priority 10", command, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task An_authorization_refusal_points_to_the_active_session()
+    {
+        var runner = new FakeProcessRunner(_ => ProcessResult.Completed(
+            1,
+            string.Empty,
+            "Erreur : la modification de la connexion « laptop » a échoué : Insufficient privileges"));
+        var connections = new NmcliNetworkManagerConnections(runner);
+
+        var result = await connections.SetAutoConnectAsync("laptop", autoConnect: false, priority: 0);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(WireGuardErrorCodes.NetworkManagerFailed, result.Error.Code);
+        Assert.Contains("active desktop session", result.Error.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("nmcli connection modify", result.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Tunnel_dns_modes_disable_opportunistic_dns_over_tls()
+    {
+        var profileRunner = new FakeProcessRunner(_ => ProcessResult.Completed(0, string.Empty, string.Empty));
+        var profile = new NmcliNetworkManagerConnections(profileRunner);
+        var profileResult = await profile.ApplyDnsAsync(
+            "work-vpn",
+            ["10.0.0.1"],
+            [],
+            NetworkManagerDnsMode.Profile,
+            includeIpv6: false);
+
+        Assert.True(profileResult.IsSuccess);
+        var profileCommand = string.Join(' ', Assert.Single(profileRunner.Requests).Arguments);
+        Assert.Contains("connection.dns-over-tls 0", profileCommand, StringComparison.Ordinal);
+        Assert.DoesNotContain("connection.dns-over-tls 1", profileCommand, StringComparison.Ordinal);
+
+        var splitRunner = new FakeProcessRunner(_ => ProcessResult.Completed(0, string.Empty, string.Empty));
+        var split = new NmcliNetworkManagerConnections(splitRunner);
+        var splitResult = await split.ApplyDnsAsync(
+            "work-vpn",
+            ["10.0.0.1"],
+            ["corp.example"],
+            NetworkManagerDnsMode.Split,
+            includeIpv6: false);
+
+        Assert.True(splitResult.IsSuccess);
+        var splitCommand = string.Join(' ', Assert.Single(splitRunner.Requests).Arguments);
+        Assert.Contains("connection.dns-over-tls 0", splitCommand, StringComparison.Ordinal);
+        Assert.DoesNotContain("connection.dns-over-tls 1", splitCommand, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Deactivating_a_connection_that_stays_active_is_a_failure()
+    {
+        var runner = new FakeProcessRunner(request =>
+        {
+            var arguments = string.Join(' ', request.Arguments);
+            if (arguments.Contains("connection down", StringComparison.Ordinal))
+            {
+                return ProcessResult.Completed(0, "laptop\n", string.Empty);
+            }
+
+            if (arguments.Contains("connection show", StringComparison.Ordinal))
+            {
+                return ProcessResult.Completed(0, "laptop:wireguard:yes\n", string.Empty);
+            }
+
+            return ProcessResult.Completed(0, string.Empty, string.Empty);
+        });
+        var connections = new NmcliNetworkManagerConnections(runner);
+
+        var result = await connections.DeactivateAsync("laptop");
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(WireGuardErrorCodes.NetworkManagerFailed, result.Error.Code);
+    }
+
+    [Fact]
+    public async Task Activating_a_connection_that_stays_inactive_is_a_failure()
+    {
+        var runner = new FakeProcessRunner(request =>
+        {
+            var arguments = string.Join(' ', request.Arguments);
+            if (arguments.Contains("connection up", StringComparison.Ordinal))
+            {
+                return ProcessResult.Completed(0, "work-vpn\n", string.Empty);
+            }
+
+            if (arguments.Contains("connection show", StringComparison.Ordinal))
+            {
+                return ProcessResult.Completed(0, "work-vpn:wireguard:no\n", string.Empty);
+            }
+
+            return ProcessResult.Completed(0, string.Empty, string.Empty);
+        });
+        var connections = new NmcliNetworkManagerConnections(runner);
+
+        var result = await connections.ActivateAsync("work-vpn");
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(WireGuardErrorCodes.NetworkManagerFailed, result.Error.Code);
     }
 
     [Fact]

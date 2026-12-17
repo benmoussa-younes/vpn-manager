@@ -32,3 +32,9 @@ path = "assets/**"
 precedence = "override"
 SPDX-FileCopyrightText = "2026 Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>"
 SPDX-License-Identifier = "CC-BY-SA-4.0"
+# The default product icons are GPL-2.0-or-later.
+[[annotations]]
+path = ["packaging/icons/vpn-manager.svg", "packaging/icons/hicolor/*/apps/vpn-manager.png", "src/VpnManager.App/Assets/app-icon.png"]
+precedence = "override"
+SPDX-FileCopyrightText = "2026 Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>"
+SPDX-License-Identifier = "GPL-2.0-or-later"

@@ -7,6 +7,8 @@ using Core.Mvp.Composition;
 using Core.Mvp.Presentation;
 using Core.Mvp.Views;
 using Core.Results;
+using Core.UI.Adwaita;
+using Core.UI.Controls;
 using VpnManager.App.Controls;
 using VpnManager.Core.Model;
 using VpnManager.Core.Presentation;
@@ -49,9 +51,12 @@ public sealed class TunnelEditorView : UserControl, IView
         };
         _addresses = Field("One per line: 10.10.0.2/24", multiline: true, height: 72);
         _dns = Field("One per line: 1.1.1.1", multiline: true, height: 56);
-        _listenPort = Field("ListenPort");
-        _mtu = Field("MTU (1420)");
-        _table = Field("Table (auto)");
+        _listenPort = Field("Port");
+        _mtu = Field("1420");
+        _table = Field("auto");
+        ToolTip.SetTip(_listenPort, "ListenPort: the UDP port the interface listens on");
+        ToolTip.SetTip(_mtu, "MTU: 1420 is the usual value for a WireGuard interface");
+        ToolTip.SetTip(_table, "Table: auto by default, off or a route table number");
 
         _routingMode = new ComboBox
         {
@@ -71,20 +76,24 @@ public sealed class TunnelEditorView : UserControl, IView
         {
             IsVisible = false,
             Padding = new Thickness(12, 8),
-            CornerRadius = ThemeResources.Corner("SurfaceCornerRadius"),
+            Margin = new Thickness(0, 0, 0, 12),
+            CornerRadius = ThemeResources.ResolveCornerRadius("SurfaceCornerRadius"),
             BorderThickness = new Thickness(1),
             Child = _errorText,
         };
-        ThemeResources.Bind(_error, Border.BorderBrushProperty, "ErrorBrush");
+        ThemeResources.Bind(_error, Border.BackgroundProperty, "DangerWashBrush");
+        ThemeResources.Bind(_error, Border.BorderBrushProperty, "DangerBrush");
 
-        var options = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*") };
-        Grid.SetColumn(_listenPort, 0);
-        Grid.SetColumn(_mtu, 1);
-        Grid.SetColumn(_table, 2);
-        _mtu.Margin = new Thickness(8, 0, 8, 0);
-        options.Children.Add(_listenPort);
-        options.Children.Add(_mtu);
-        options.Children.Add(_table);
+        var options = new Grid { ColumnDefinitions = new ColumnDefinitions("*,*,*"), ColumnSpacing = 12 };
+        var listenPortField = LabeledField("Listen port", _listenPort);
+        var mtuField = LabeledField("MTU", _mtu);
+        var tableField = LabeledField("Table", _table);
+        Grid.SetColumn(listenPortField, 0);
+        Grid.SetColumn(mtuField, 1);
+        Grid.SetColumn(tableField, 2);
+        options.Children.Add(listenPortField);
+        options.Children.Add(mtuField);
+        options.Children.Add(tableField);
 
         var generate = new Button { Content = "Generate", VerticalAlignment = VerticalAlignment.Center };
         generate.Click += (_, _) => KeyPairRequested?.Invoke();
@@ -94,12 +103,12 @@ public sealed class TunnelEditorView : UserControl, IView
         Grid.SetColumn(generate, 1);
         keyRow.Children.Add(generate);
 
-        var identity = Card("Identity & keys",
+        var identity = Cards.Create("Identity & keys",
             Row("Name", _name),
             Row("Private key", keyRow),
             Row("Public key", _publicKey));
 
-        var routing = Card("Interface & routing",
+        var routing = Cards.Create("Interface & routing",
             Row("Addresses", _addresses),
             Row("DNS", _dns),
             Row("Options", options),
@@ -113,11 +122,11 @@ public sealed class TunnelEditorView : UserControl, IView
         Grid.SetColumn(addPeer, 1);
         peersHeading.Children.Add(peersTitle);
         peersHeading.Children.Add(addPeer);
-        PeersSection = Card(peersHeading, _peers);
+        PeersSection = Cards.Create(new StackPanel { Spacing = 12, Children = { peersHeading, _peers } });
 
         _column = new StackPanel
         {
-            Spacing = 16,
+            Spacing = 0,
             Margin = new Thickness(0),
             Children = { _error, identity, routing },
         };
@@ -261,7 +270,7 @@ public sealed class TunnelEditorView : UserControl, IView
     {
         _publicKey.Text = publicKey is null ? "Not available yet." : publicKey;
         _privateKey.PlaceholderText = hasPrivateKey
-            ? "A key is held; type here only to replace it"
+            ? "A key is held; type to replace"
             : "Required";
     }
 
@@ -399,57 +408,18 @@ public sealed class TunnelEditorView : UserControl, IView
         return box;
     }
 
-    private static Border Card(string heading, params Control[] rows) =>
-        Card(
-            new TextBlock
-            {
-                Text = heading,
-                Classes = { "heading" },
-            },
-            rows);
-
-    private static Border Card(Control heading, params Control[] rows)
+    private static FieldRow Row(string label, Control control)
     {
-        var stack = new StackPanel
-        {
-            Spacing = 12,
-            Children = { heading },
-        };
-
-        foreach (var row in rows)
-        {
-            stack.Children.Add(row);
-        }
-
-        var border = new Border
-        {
-            BorderThickness = new Thickness(1),
-            CornerRadius = ThemeResources.Corner("SurfaceCornerRadius"),
-            Padding = new Thickness(16),
-            Child = stack,
-        };
-
-        ThemeResources.Bind(border, Border.BackgroundProperty, "SurfaceBrush");
-        ThemeResources.Bind(border, Border.BorderBrushProperty, "BorderBrush");
-        return border;
+        var row = new FieldRow(label, control, LabelColumn);
+        AutomationProperties.SetLabeledBy(control, row.Children[0]);
+        return row;
     }
 
-    private static Grid Row(string label, Control control)
+    private static StackPanel LabeledField(string caption, Control control)
     {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions($"{LabelColumn},*") };
-        var caption = new TextBlock
-        {
-            Text = label,
-            Classes = { "muted" },
-            Margin = new Thickness(0, 0, 12, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        AutomationProperties.SetLabeledBy(control, caption);
-        Grid.SetColumn(caption, 0);
-        Grid.SetColumn(control, 1);
-        grid.Children.Add(caption);
-        grid.Children.Add(control);
-        return grid;
+        var label = new TextBlock { Text = caption, Classes = { "muted" } };
+        AutomationProperties.SetLabeledBy(control, label);
+        return new StackPanel { Spacing = 4, Children = { label, control } };
     }
 
     private TextBox? ResolveField(string fieldKey)
