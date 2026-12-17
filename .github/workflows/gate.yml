@@ -210,13 +210,20 @@ jobs:
 
       - name: SBOM
         if: inputs.release
-        run: pipx run reuse==5.0.2 spdx > artifacts/vpn-manager.spdx
+        run: |
+          pipx run reuse==5.0.2 spdx > artifacts/vpn-manager.spdx
+          sed 's/^SPDXVersion: SPDX-2.1$/SPDXVersion: SPDX-2.3/' \
+            artifacts/vpn-manager.spdx > "$RUNNER_TEMP/vpn-manager-2.3.spdx"
+          pipx run --spec spdx-tools==0.8.5 pyspdxtools \
+            -i "$RUNNER_TEMP/vpn-manager-2.3.spdx" \
+            -o artifacts/vpn-manager.spdx.json
+          python3 -c 'import json, sys; json.load(open(sys.argv[1]))' artifacts/vpn-manager.spdx.json
 
       - name: Checksums
         if: inputs.release
         run: |
           cd artifacts
-          sha256sum ./*.deb ./*-src.tar.gz ./*.spdx > SHA256SUMS
+          sha256sum ./*.deb ./*-src.tar.gz ./*.spdx ./*.json > SHA256SUMS
 
       - name: Upload release assets
         if: inputs.release

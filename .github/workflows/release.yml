@@ -68,7 +68,7 @@ jobs:
         uses: actions/attest@v4.2.2
         with:
           subject-checksums: attest-subjects.sha256
-          sbom-path: artifacts/vpn-manager.spdx
+          sbom-path: artifacts/vpn-manager.spdx.json
 
       - name: Verify the attestations
         env:
