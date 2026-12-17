@@ -1,4 +1,5 @@
 using VpnManager.App.Diagnostics;
+using VpnManager.App.Privileges;
 using VpnManager.Core.Process;
 
 namespace VpnManager.App.Tests;
@@ -14,8 +15,12 @@ public sealed class DiagnosticsCommandTests
 
         var described = await DiagnosticsCommand.DescribeExecutablesAsync(runner);
 
-        Assert.Equal("wg (ok), nmcli (ok), resolvectl (missing), pkexec (ok)", described);
-        Assert.All(runner.Requests, request => Assert.Equal(["--version"], request.Arguments));
+        Assert.Equal(
+            "wg (ok), nmcli (ok), resolvectl (missing), pkexec (ok), vpn-manager-helper (ok)",
+            described);
+        Assert.All(runner.Requests, request => Assert.Equal(
+            request.FileName == PkexecRootActionService.HelperPath ? ["--help"] : ["--version"],
+            request.Arguments));
     }
 
     private sealed class ToolProbeRunner(Func<string, ProcessResult> responder) : IProcessRunner

@@ -105,18 +105,19 @@ public static class DiagnosticsCommand
     {
         ArgumentNullException.ThrowIfNull(runner);
 
-        (string Label, string Executable)[] tools =
+        (string Label, string Executable, string[] Arguments)[] tools =
         [
-            (WireGuardCommand.WireGuardExecutable, WireGuardCommand.WireGuardExecutable),
-            ("nmcli", "nmcli"),
-            ("resolvectl", "resolvectl"),
-            (Path.GetFileName(PkexecRootActionService.PkexecPath), PkexecRootActionService.PkexecPath),
+            (WireGuardCommand.WireGuardExecutable, WireGuardCommand.WireGuardExecutable, ["--version"]),
+            ("nmcli", "nmcli", ["--version"]),
+            ("resolvectl", "resolvectl", ["--version"]),
+            (Path.GetFileName(PkexecRootActionService.PkexecPath), PkexecRootActionService.PkexecPath, ["--version"]),
+            (Path.GetFileName(PkexecRootActionService.HelperPath), PkexecRootActionService.HelperPath, ["--help"]),
         ];
         var described = new List<string>(tools.Length);
-        foreach (var (label, executable) in tools)
+        foreach (var (label, executable, arguments) in tools)
         {
             var result = await runner
-                .RunAsync(new ProcessRequest(executable, ["--version"]), cancellationToken)
+                .RunAsync(new ProcessRequest(executable, arguments), cancellationToken)
                 .ConfigureAwait(false);
             described.Add(result.Started && result.ExitCode == 0
                 ? string.Concat(label, " (ok)")
