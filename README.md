@@ -59,8 +59,7 @@ action goes through the fixed polkit helper.
 |---|---|
 | ![A selected imported profile: the sidebar, the read-only pane, the one action row, the bandwidth card and the policy card](assets/screenshots/master-detail.png) | ![The new tunnel form](assets/screenshots/new-tunnel.png) |
 
-No private key is displayed; the endpoint and the public keys are the ones the
-provider issued for the test device.
+No private key is displayed; the endpoint and the public keys are placeholders.
 
 ## What it is not
 
@@ -167,7 +166,7 @@ in the previous state directory and are rebuilt as the client runs.
 
 ## Build from source
 
-The product consumes **Core v0.4.2** as source: core is not a NuGet package, and
+The product consumes **Core v0.5.0** as source: core is not a NuGet package, and
 the tag and commit are pinned in [`CORE_VERSION`](CORE_VERSION) and
 [`CORE_COMMIT`](CORE_COMMIT). It lives in a gitignored clone at
 `build-dependencies/core`, never in a sibling checkout:
