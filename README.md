@@ -49,7 +49,7 @@ export DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1
 dotnet build VpnManager.slnx -c Release
 dotnet test VpnManager.slnx -c Release --no-build
 scripts run tools/scripts/binaries/gate.scs
-packaging/build-deb.sh
+packaging/build-deb.scs
 ```
 
 The gate needs the Scripts interpreter, Git, `reuse`, `shellcheck`, the Native

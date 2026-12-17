@@ -1,6 +1,6 @@
 # Packaging
 
-`build-deb.sh` builds the Debian binary package from the working copy with
+`build-deb.scs` builds the Debian binary package from the working copy with
 `dpkg-deb`; it does not need debhelper. It publishes the Native AOT binary,
 stages the desktop entry, the icons, the manual page, the sysctl drop-in and the
 legal notices, then writes `artifacts/vpn-manager_<version>-1_amd64.deb`.
