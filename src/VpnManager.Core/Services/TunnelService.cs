@@ -413,7 +413,7 @@ public sealed class TunnelService
     {
         if (_readOnly)
         {
-            return Result<string>.Failure(WireGuardErrors.ReadOnly(nameof(SetDisplayName)));
+            return Result<string>.Failure(WireGuardErrors.ReadOnly());
         }
 
         if (string.IsNullOrWhiteSpace(name))
@@ -533,7 +533,7 @@ public sealed class TunnelService
     {
         if (_readOnly)
         {
-            return Result<string>.Failure(WireGuardErrors.ReadOnly(nameof(Create)));
+            return Result<string>.Failure(WireGuardErrors.ReadOnly());
         }
 
         var validated = TunnelValidator.Validate(configuration);
@@ -561,7 +561,7 @@ public sealed class TunnelService
     {
         if (_readOnly)
         {
-            return Result<string>.Failure(WireGuardErrors.ReadOnly(nameof(Update)));
+            return Result<string>.Failure(WireGuardErrors.ReadOnly());
         }
 
         var validated = TunnelValidator.Validate(configuration);
@@ -599,7 +599,7 @@ public sealed class TunnelService
     {
         if (_readOnly)
         {
-            return Result<string>.Failure(WireGuardErrors.ReadOnly(nameof(DeleteAsync)));
+            return Result<string>.Failure(WireGuardErrors.ReadOnly());
         }
 
         if (!TunnelNameRules.IsValid(name))
@@ -648,12 +648,32 @@ public sealed class TunnelService
     {
         if (_readOnly)
         {
-            return Result<string>.Failure(WireGuardErrors.ReadOnly(nameof(StartAsync)));
+            return Result<string>.Failure(WireGuardErrors.ReadOnly());
         }
 
         if (_networkManager is null)
         {
             return Result<string>.Failure(WireGuardErrors.NetworkManagerUnavailable());
+        }
+
+        var exists = _store.Exists(name);
+        if (!exists.TryGetValue(out var hasFile))
+        {
+            return Result<string>.Failure(exists.Error);
+        }
+
+        if (!hasFile)
+        {
+            var found = await TryFindNetworkManagerConnectionAsync(name, cancellationToken).ConfigureAwait(false);
+            if (!found.IsSuccess)
+            {
+                return Result<string>.Failure(found.Error);
+            }
+
+            if (found.Value is null)
+            {
+                return Result<string>.Failure(WireGuardErrors.ConfigNotFound(name));
+            }
         }
 
         var listed = await ListTunnelsAsync(cancellationToken: cancellationToken).ConfigureAwait(false);
@@ -683,7 +703,7 @@ public sealed class TunnelService
     {
         if (_readOnly)
         {
-            return Result<string>.Failure(WireGuardErrors.ReadOnly(nameof(StopAsync)));
+            return Result<string>.Failure(WireGuardErrors.ReadOnly());
         }
 
         if (_networkManager is null)
@@ -715,9 +735,13 @@ public sealed class TunnelService
             connection is not null &&
             hasFile)
         {
-            _ = await _networkManager
+            var auto = await _networkManager
                 .SetAutoConnectAsync(connectionId, autoConnect: false, priority: 0, cancellationToken)
                 .ConfigureAwait(false);
+            if (!auto.IsSuccess)
+            {
+                return auto;
+            }
         }
 
         return down;
@@ -815,7 +839,7 @@ public sealed class TunnelService
 
         if (_readOnly)
         {
-            return Result<TunnelPolicy>.Failure(WireGuardErrors.ReadOnly(nameof(SetPolicyAsync)));
+            return Result<TunnelPolicy>.Failure(WireGuardErrors.ReadOnly());
         }
 
         if (!TunnelNameRules.IsValid(name))
@@ -877,6 +901,29 @@ public sealed class TunnelService
             return Result<TunnelPolicy>.Failure(loaded.Error);
         }
 
+        var previous = GetPolicy(name);
+        var dnsChanged = previous.DnsMode != policy.DnsMode
+            || !previous.SearchDomains.SequenceEqual(policy.SearchDomains, StringComparer.OrdinalIgnoreCase);
+
+        var read = _store.Read(name);
+        if (connection is not null
+            && read.TryGetValue(out var text)
+            && WireGuardConfigParser.Parse(name, text).TryGetValue(out var configuration))
+        {
+            var applied = await ApplyPolicyAsync(
+                name,
+                connection.Name,
+                configuration,
+                policy,
+                reapplyWhenActive: dnsChanged,
+                applyDns: dnsChanged,
+                cancellationToken).ConfigureAwait(false);
+            if (!applied.IsSuccess)
+            {
+                return Result<TunnelPolicy>.Failure(applied.Error);
+            }
+        }
+
         var existing = state.Tunnels.FirstOrDefault(entry =>
             entry.Scope == _scope &&
             string.Equals(entry.Name, name, StringComparison.Ordinal));
@@ -907,20 +954,6 @@ public sealed class TunnelService
             return Result<TunnelPolicy>.Failure(saved.Error);
         }
 
-        var read = _store.Read(name);
-        if (connection is not null && read.TryGetValue(out var text))
-        {
-            var parsed = WireGuardConfigParser.Parse(name, text);
-            if (parsed.TryGetValue(out var configuration))
-            {
-                var applied = await ApplyPolicyAsync(name, connection.Name, configuration, reapplyWhenActive: true, cancellationToken).ConfigureAwait(false);
-                if (!applied.IsSuccess)
-                {
-                    return Result<TunnelPolicy>.Failure(applied.Error);
-                }
-            }
-        }
-
         return Result<TunnelPolicy>.Success(policy);
     }
 
@@ -928,7 +961,9 @@ public sealed class TunnelService
         string name,
         string connectionId,
         TunnelConfiguration configuration,
+        TunnelPolicy policy,
         bool reapplyWhenActive,
+        bool applyDns,
         CancellationToken cancellationToken)
     {
         if (_networkManager is null)
@@ -936,24 +971,26 @@ public sealed class TunnelService
             return Result<string>.Success(name);
         }
 
-        var policy = GetPolicy(name);
         var includeIpv6 = configuration.Interface.Addresses
             .Select(address => address.Split('/', 2)[0])
             .Any(address => IPAddress.TryParse(address, out var parsed) &&
                 parsed.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6);
 
-        var applied = await _networkManager
-            .ApplyDnsAsync(
-                connectionId,
-                configuration.Interface.Dns,
-                policy.SearchDomains,
-                policy.DnsMode,
-                includeIpv6,
-                cancellationToken)
-            .ConfigureAwait(false);
-        if (!applied.IsSuccess)
+        if (applyDns)
         {
-            return applied;
+            var applied = await _networkManager
+                .ApplyDnsAsync(
+                    connectionId,
+                    configuration.Interface.Dns,
+                    policy.SearchDomains,
+                    policy.DnsMode,
+                    includeIpv6,
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (!applied.IsSuccess)
+            {
+                return applied;
+            }
         }
 
         var auto = await _networkManager
@@ -964,15 +1001,15 @@ public sealed class TunnelService
             return auto;
         }
 
-        if (!reapplyWhenActive)
+        if (!reapplyWhenActive || !applyDns)
         {
-            return applied;
+            return Result<string>.Success(connectionId);
         }
 
         var connection = await FindNetworkManagerConnectionAsync(connectionId, cancellationToken).ConfigureAwait(false);
         return connection is { IsActive: true }
             ? await _networkManager.ReapplyAsync(connection.InterfaceName, cancellationToken).ConfigureAwait(false)
-            : applied;
+            : Result<string>.Success(connectionId);
     }
 
     public Task<Result<DnsState>> DescribeDnsAsync(string name, CancellationToken cancellationToken = default)
@@ -1066,7 +1103,14 @@ public sealed class TunnelService
             var connectionId = EffectiveId(name);
             var ensured = await _networkManager!.EnsureAsync(connectionId, name, temp, _networkManagerOwner, cancellationToken).ConfigureAwait(false);
             return ensured.IsSuccess
-                ? await ApplyPolicyAsync(name, connectionId, validConfiguration, reapplyWhenActive: false, cancellationToken).ConfigureAwait(false)
+                ? await ApplyPolicyAsync(
+                    name,
+                    connectionId,
+                    validConfiguration,
+                    GetPolicy(name),
+                    reapplyWhenActive: false,
+                    applyDns: true,
+                    cancellationToken).ConfigureAwait(false)
                 : Result<string>.Failure(ensured.Error);
         }
         finally
@@ -1101,7 +1145,7 @@ public sealed class TunnelService
     {
         if (_readOnly)
         {
-            return Result<string>.Failure(WireGuardErrors.ReadOnly(nameof(Import)));
+            return Result<string>.Failure(WireGuardErrors.ReadOnly());
         }
 
         if (!TunnelNameRules.IsValid(name))
@@ -1163,7 +1207,7 @@ public sealed class TunnelService
 
         if (_readOnly)
         {
-            return Result<string>.Failure(WireGuardErrors.ReadOnly(nameof(RemoveSourceFile)));
+            return Result<string>.Failure(WireGuardErrors.ReadOnly());
         }
 
         var exists = _store.FileExists(sourcePath);

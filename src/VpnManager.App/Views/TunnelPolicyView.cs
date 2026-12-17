@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -8,6 +7,7 @@ using Core.Mvp.Composition;
 using Core.Mvp.Presentation;
 using Core.Mvp.Views;
 using Core.Results;
+using Core.UI.Controls;
 using VpnManager.App.Controls;
 using VpnManager.Core.NetworkManager;
 using VpnManager.Core.Presentation;
@@ -54,10 +54,10 @@ public sealed class TunnelPolicyView : UserControl, IView
 
         var column = new StackPanel
         {
-            Spacing = 16,
+            Spacing = 0,
             Children =
             {
-                Card(
+                Cards.Create(
                     "Policy",
                     Row("Tunnel", _tunnel),
                     Row("Reconnection", _reconnect),
@@ -217,50 +217,10 @@ public sealed class TunnelPolicyView : UserControl, IView
     private static string[] ParseDomains(string text) => text
         .Split([',', ';', ' ', '\t', '\n'], StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
-    private static Border Card(string heading, params Control[] rows)
+    private static FieldRow Row(string label, Control control)
     {
-        var stack = new StackPanel
-        {
-            Spacing = 12,
-            Children =
-            {
-                new TextBlock { Text = heading, Classes = { "heading" } },
-            },
-        };
-
-        foreach (var row in rows)
-        {
-            stack.Children.Add(row);
-        }
-
-        var border = new Border
-        {
-            BorderThickness = new Thickness(1),
-            CornerRadius = ThemeResources.Corner("SurfaceCornerRadius"),
-            Padding = new Thickness(16),
-            Child = stack,
-        };
-
-        ThemeResources.Bind(border, Border.BackgroundProperty, "SurfaceBrush");
-        ThemeResources.Bind(border, Border.BorderBrushProperty, "BorderBrush");
-        return border;
-    }
-
-    private static Grid Row(string label, Control control)
-    {
-        var grid = new Grid { ColumnDefinitions = new ColumnDefinitions($"{LabelColumn},*") };
-        var caption = new TextBlock
-        {
-            Text = label,
-            Classes = { "muted" },
-            Margin = new Thickness(0, 0, 12, 0),
-            VerticalAlignment = VerticalAlignment.Center,
-        };
-        AutomationProperties.SetLabeledBy(control, caption);
-        Grid.SetColumn(caption, 0);
-        Grid.SetColumn(control, 1);
-        grid.Children.Add(caption);
-        grid.Children.Add(control);
-        return grid;
+        var row = new FieldRow(label, control, LabelColumn);
+        AutomationProperties.SetLabeledBy(control, row.Children[0]);
+        return row;
     }
 }

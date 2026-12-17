@@ -4,8 +4,7 @@ on:
   pull_request:
   workflow_dispatch:
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: gui-${{ github.workflow }}-${{ github.ref }}
@@ -20,9 +19,13 @@ jobs:
   desktop:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
@@ -66,12 +69,16 @@ jobs:
           export XDG_CONFIG_HOME="$root/config"
           export XDG_STATE_HOME="$root/state"
           export XDG_RUNTIME_DIR="$root/run"
-          xvfb-run -a sh -c '
-            ./publish/vpn-manager &
-            app=$!
-            sleep 8
-            window=$(xwininfo -root -tree | grep "VPN Manager" | head -1)
-            test -n "$window"
-            kill "$app" 2>/dev/null || true
-            wait "$app" 2>/dev/null || true
-          '
+          cat > "$root/run-gui.sh" <<'EOF'
+          #!/bin/sh
+          set -eu
+          ./publish/vpn-manager &
+          app=$!
+          sleep 8
+          window=$(xwininfo -root -tree | grep "VPN Manager" | head -1)
+          test -n "$window"
+          kill "$app" 2>/dev/null || true
+          wait "$app" 2>/dev/null || true
+          EOF
+          chmod 700 "$root/run-gui.sh"
+          xvfb-run -a "$root/run-gui.sh"

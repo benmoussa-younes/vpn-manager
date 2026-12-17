@@ -1,5 +1,7 @@
 using System.Globalization;
+using VpnManager.App.Privileges;
 using VpnManager.Core.Model;
+using VpnManager.Core.Process;
 using VpnManager.Core.Runtime;
 
 namespace VpnManager.App.Diagnostics;
@@ -21,7 +23,7 @@ public static class DiagnosticsCommand
 
         output.WriteLine("VPN Manager - diagnostics");
         output.WriteLine($"configuration directory: {root.Store.ConfigDirectory}");
-        output.WriteLine($"executables: {WireGuardCommand.WireGuardExecutable}");
+        output.WriteLine(string.Concat("executables: ", await DescribeExecutablesAsync(root.ProcessRunner).ConfigureAwait(false)));
 
         var prerequisite = root.RoutingPrerequisite.Read();
         output.WriteLine(prerequisite is null
@@ -95,5 +97,32 @@ public static class DiagnosticsCommand
 
         output.WriteLine("result: ok");
         return 0;
+    }
+
+    internal static async Task<string> DescribeExecutablesAsync(
+        IProcessRunner runner,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(runner);
+
+        (string Label, string Executable)[] tools =
+        [
+            (WireGuardCommand.WireGuardExecutable, WireGuardCommand.WireGuardExecutable),
+            ("nmcli", "nmcli"),
+            ("resolvectl", "resolvectl"),
+            (Path.GetFileName(PkexecRootActionService.PkexecPath), PkexecRootActionService.PkexecPath),
+        ];
+        var described = new List<string>(tools.Length);
+        foreach (var (label, executable) in tools)
+        {
+            var result = await runner
+                .RunAsync(new ProcessRequest(executable, ["--version"]), cancellationToken)
+                .ConfigureAwait(false);
+            described.Add(result.Started && result.ExitCode == 0
+                ? string.Concat(label, " (ok)")
+                : string.Concat(label, " (missing)"));
+        }
+
+        return string.Join(", ", described);
     }
 }

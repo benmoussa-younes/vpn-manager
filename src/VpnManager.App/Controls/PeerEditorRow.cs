@@ -1,7 +1,9 @@
+using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
+using Core.UI.Adwaita;
 using VpnManager.Core.Presentation;
 
 namespace VpnManager.App.Controls;
@@ -28,7 +30,7 @@ public sealed class PeerEditorRow : UserControl
 
         _label = AddField(grid, 0, 0, "Label", "Home");
         _publicKey = AddField(grid, 0, 1, "Public key", "Base64 public key");
-        _presharedKey = AddField(grid, 1, 0, "Preshared key (optional)", "Leave blank for none");
+        _presharedKey = AddField(grid, 1, 0, "Preshared key", "Leave blank for none");
         _allowedIps = AddField(grid, 1, 1, "Allowed IPs", "One per line, e.g. 0.0.0.0/0", multiline: true);
         _endpoint = AddField(grid, 2, 0, "Endpoint", "host:port");
         _keepalive = AddField(grid, 2, 1, "Keepalive (seconds)", "25");
@@ -55,7 +57,15 @@ public sealed class PeerEditorRow : UserControl
             };
         }
 
-        Content = grid;
+        var frame = new Border
+        {
+            BorderThickness = new Thickness(1),
+            CornerRadius = ThemeResources.ResolveCornerRadius("SurfaceCornerRadius"),
+            Padding = new Thickness(12),
+            Child = grid,
+        };
+        ThemeResources.Bind(frame, Border.BorderBrushProperty, "RuleBrush");
+        Content = frame;
     }
 
     public event Action? RemoveRequested;

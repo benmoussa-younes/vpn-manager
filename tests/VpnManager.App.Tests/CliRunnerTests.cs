@@ -73,7 +73,8 @@ public sealed class CliRunnerTests
 
         Assert.Equal(0, code);
         Assert.Empty(state.State.Tunnels.Single(entry => entry.Name == "wg0").DnsSearchDomains);
-        Assert.Empty(networkManager.DnsChanges[^1].Search);
+        Assert.Empty(networkManager.DnsChanges);
+        Assert.Single(networkManager.AutoConnectChanges);
     }
 
     [Fact]

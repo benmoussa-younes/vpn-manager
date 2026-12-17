@@ -49,6 +49,16 @@ public sealed class ReadOnlyServiceTests
         Assert.Equal(WireGuardErrorCodes.ReadOnly, result.Error.Code);
     }
 
+    [Fact]
+    public async Task A_read_only_refusal_does_not_expose_an_internal_method_name()
+    {
+        var result = await ReadOnlyService().StopAsync("wg0");
+
+        Assert.True(result.IsFailure);
+        Assert.Contains("read-only", result.Error.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("StopAsync", result.Error.Message, StringComparison.Ordinal);
+    }
+
     private static TunnelService ReadOnlyService() =>
         new(
             new FakeWireGuardConfigStore(),

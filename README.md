@@ -147,7 +147,7 @@ GUI never elevates; `--fix-sysctl` is the one explicit helper action.
 | `~/.config/benmoussa/vpn-manager/` | The profiles the operator owns (owner-only, `0600`). |
 | `~/.local/state/benmoussa/vpn-manager/` | State, appearance preferences, application log, operation journal and crash log. |
 | `$XDG_RUNTIME_DIR/benmoussa-vpn-manager.socket` | The single-instance claim; the runtime directory is already per-user. |
-| `$XDG_STATE_HOME/vpn-manager/run` | The run directory when `XDG_RUNTIME_DIR` is not set; it holds the same socket. |
+| `$XDG_STATE_HOME/benmoussa/vpn-manager/run` | The run directory when `XDG_RUNTIME_DIR` is not set; it holds the same socket. |
 
 A private key lives in the profile file (owner-only) and in memory while an
 import or an export runs. It is never displayed, logged or passed as a

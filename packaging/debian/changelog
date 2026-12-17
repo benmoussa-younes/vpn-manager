@@ -1,3 +1,22 @@
+vpn-manager (0.3.0-1) unstable; urgency=medium
+
+  * Adopt Core v0.5.0 and its shared light/dark theme, typography, controls
+    and Fluent palette bridge.
+  * Redesign the master-detail surface with a sticky action bar, shared
+    cards, labelled fields, a smooth bandwidth graph and the new icon.
+  * Show a read-only summary card for NetworkManager-managed connections and
+    a selection prompt when profiles exist but none is selected.
+  * Apply policy changes without reapplying DNS or dropping the tunnel when
+    only auto-reconnect changes; disable opportunistic DNS-over-TLS for
+    tunnel resolvers.
+  * Verify connect and disconnect state, propagate autoconnect refusals and
+    keep failed policy changes from altering the stored state.
+  * Fix the unknown-profile error order and read-only wording; probe the
+    required tools in diagnostics and keep the runtime fallback under the
+    benmoussa vendor path.
+
+ -- Younes Benmoussa <younes.benmoussa@bit-crafts.com>  Thu, 17 Dec 2026 15:10:00 +0000
+
 vpn-manager (0.2.0-1) unstable; urgency=medium
 
   * Apply the DNS before the autoconnect and skip the IPv6 resolver fields when

@@ -6,6 +6,41 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-17
+
+### Added
+
+- Core moves to `v0.5.0`: the shared light/dark theme, typography, control
+  styles and Fluent palette bridge replace the product-local theme.
+- The redesigned master-detail surface carries a sticky action bar, shared
+  cards, labelled editor fields and a bandwidth graph with smooth curves and a
+  filled download area.
+- NetworkManager-managed connections show a read-only summary card with their
+  state, peers and source instead of an empty pane.
+- The empty state distinguishes an empty profile list from a profile that is
+  not selected.
+- The product icon is refreshed from the branding assets and licensed under
+  GPL-2.0-or-later, with the licence text shipped and the Debian copyright
+  updated.
+- Diagnostics probes `wg`, `nmcli`, `resolvectl` and the privileged helper
+  and reports whether each is available.
+
+### Changed
+
+- Changing auto-reconnect on a live profile updates only its autoconnect
+  setting; DNS and device reapply happen only when the DNS policy changes, so
+  the tunnel is no longer interrupted for several seconds.
+- Tunnel `Profile` and `Split` DNS disable opportunistic DNS-over-TLS, so a
+  plain resolver answers without a multi-second fallback delay.
+- Failed policy updates are refused before the stored state changes; connect
+  and disconnect verify the resulting NetworkManager state and report
+  authorization refusals without echoing the raw command.
+- Read-only refusals use a generic message instead of naming internal
+  operations; connecting an unknown profile reports not found before the
+  one-active-tunnel check.
+- A launch without `XDG_RUNTIME_DIR` places its fallback runtime directory
+  under the `benmoussa` vendor namespace. (#22)
+
 ## [0.2.0] - 2026-12-09
 
 ### Added

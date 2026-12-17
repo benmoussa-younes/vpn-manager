@@ -25,3 +25,6 @@ Copyright (C) 2026 Younes BENMOUSSA, licensed under GPL-3.0-or-later.
 
 The third-party components are listed in THIRD-PARTY; their licence texts are in
 LICENSES/.
+The default product icons (packaging/icons/vpn-manager.svg, the PNG sizes under
+packaging/icons/hicolor and src/VpnManager.App/Assets/app-icon.png) are
+Copyright (C) 2026 Younes BENMOUSSA and licensed under GPL-2.0-or-later.

@@ -6,12 +6,11 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Tag to release (for example v0.2.0)'
+        description: 'Tag to release (for example v0.3.0)'
         required: true
         type: string
 
-permissions:
-  contents: read
+permissions: {}
 
 concurrency:
   group: release-${{ github.event.inputs.tag || github.ref_name }}
@@ -24,6 +23,7 @@ env:
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 60
     permissions:
       contents: read
     steps:
@@ -149,6 +149,9 @@ jobs:
           test ! -u "$root/usr/lib/vpn-manager/vpn-manager-helper"
           lintian --fail-on error "$deb"
 
+      - name: Verify the release gate
+        run: scripts run tools/scripts/binaries/gate.scs release --tag "$TAG"
+
       - name: Source archive
         run: |
           mkdir -p artifacts
@@ -161,27 +164,56 @@ jobs:
 
       - name: Checksums
         run: |
-          cd artifacts
-          sha256sum ./*.deb ./*-src.tar.gz ./*.spdx > SHA256SUMS
+          sha256sum artifacts/*.deb artifacts/*-src.tar.gz artifacts/vpn-manager.spdx > artifacts/SHA256SUMS
 
       - name: Upload release assets
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-assets
           if-no-files-found: error
+          retention-days: 7
           path: artifacts/*
 
   release:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: release
     permissions:
       contents: write
+      id-token: write
+      attestations: write
+      artifact-metadata: write
     steps:
       - name: Download release assets
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-assets
           path: artifacts
+
+      - name: Prepare attestation subjects
+        run: |
+          sha256sum artifacts/*.deb artifacts/*-src.tar.gz > attest-subjects.sha256
+
+      - name: Attest provenance
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: attest-subjects.sha256
+
+      - name: Attest the SBOM
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: attest-subjects.sha256
+          sbom-path: artifacts/vpn-manager.spdx
+
+      - name: Verify the attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for asset in artifacts/*.deb artifacts/*-src.tar.gz; do
+            gh attestation verify "$asset" --repo "$GH_REPO"
+          done
 
       - name: Create GitHub release
         env:

@@ -162,6 +162,49 @@ public sealed class ConnectAndNotifyTests
     }
 
     [Fact]
+    public async Task Changing_only_autoreconnect_does_not_rewrite_dns_or_reapply()
+    {
+        var store = new FakeWireGuardConfigStore();
+        store.Files["wg0"] = TestData.SampleConfigText;
+        var networkManager = new FakeNetworkManagerConnections();
+        networkManager.Connections.Add(new NetworkManagerConnection("wg0", "wg0", true, ["user:alice"]));
+        var service = Build(store, networkManager, owner: "alice");
+
+        var saved = await service.SetPolicyAsync(
+            "wg0",
+            new TunnelPolicy(AutoReconnect: false, DnsMode: NetworkManagerDnsMode.Profile, DnsSearchDomains: []));
+
+        Assert.True(saved.IsSuccess);
+        Assert.Empty(networkManager.DnsChanges);
+        Assert.Empty(networkManager.Reapplied);
+        Assert.Equal(("wg0", false, 0), Assert.Single(networkManager.AutoConnectChanges));
+    }
+
+    [Fact]
+    public async Task A_failed_policy_application_leaves_the_stored_policy_unchanged()
+    {
+        var store = new FakeWireGuardConfigStore();
+        store.Files["wg0"] = TestData.SampleConfigText;
+        var networkManager = new FakeNetworkManagerConnections
+        {
+            PolicyError = new CoreError(WireGuardErrorCodes.NetworkManagerFailed, "network manager refused"),
+        };
+        networkManager.Connections.Add(new NetworkManagerConnection("wg0", "wg0", true, ["user:alice"]));
+        var service = Build(store, networkManager, owner: "alice");
+        var before = service.GetPolicy("wg0");
+
+        var saved = await service.SetPolicyAsync(
+            "wg0",
+            new TunnelPolicy(AutoReconnect: false, DnsMode: NetworkManagerDnsMode.Split, DnsSearchDomains: ["corp.example"]));
+
+        Assert.True(saved.IsFailure);
+        var after = service.GetPolicy("wg0");
+        Assert.Equal(before.AutoReconnect, after.AutoReconnect);
+        Assert.Equal(before.DnsMode, after.DnsMode);
+        Assert.Equal(before.SearchDomains, after.SearchDomains);
+    }
+
+    [Fact]
     public async Task A_policy_change_on_an_active_connection_is_reapplied_live()
     {
         var store = new FakeWireGuardConfigStore();
