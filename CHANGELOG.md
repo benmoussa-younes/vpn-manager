@@ -40,6 +40,9 @@ and this project adheres to
   one-active-tunnel check.
 - A launch without `XDG_RUNTIME_DIR` places its fallback runtime directory
   under the `benmoussa` vendor namespace. (#22)
+- A launch using the fallback runtime directory removes the legacy fallback
+  directory left by 0.2.0 when it only holds stale socket files, and leaves it
+  untouched when a live socket or other files are present.
 
 ## [0.2.0] - 2026-12-09
 

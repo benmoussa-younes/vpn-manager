@@ -118,6 +118,116 @@ public sealed class ApplicationTests
     }
 
     [Fact]
+    public void A_legacy_fallback_runtime_directory_with_only_stale_socket_files_is_removed()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "vpn-runtime-" + Guid.NewGuid().ToString("N"));
+        var legacy = Path.Combine(root, "vpn-manager", "run");
+        var savedRuntime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
+        var savedState = Environment.GetEnvironmentVariable("XDG_STATE_HOME");
+        try
+        {
+            Directory.CreateDirectory(legacy);
+            File.SetUnixFileMode(
+                legacy,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            File.WriteAllText(Path.Combine(legacy, "benmoussa-vpn-manager.socket"), string.Empty);
+            File.WriteAllText(Path.Combine(legacy, "benmoussa-vpn-manager.socket.lock"), string.Empty);
+            Environment.SetEnvironmentVariable("XDG_RUNTIME_DIR", null);
+            Environment.SetEnvironmentVariable("XDG_STATE_HOME", root);
+
+            var directory = Program.EnsureRuntimeDirectory();
+
+            Assert.NotNull(directory);
+            Assert.True(Directory.Exists(directory));
+            Assert.False(Directory.Exists(legacy));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("XDG_RUNTIME_DIR", savedRuntime);
+            Environment.SetEnvironmentVariable("XDG_STATE_HOME", savedState);
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void A_legacy_fallback_runtime_directory_with_other_files_is_left_untouched()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "vpn-runtime-" + Guid.NewGuid().ToString("N"));
+        var legacy = Path.Combine(root, "vpn-manager", "run");
+        var savedRuntime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
+        var savedState = Environment.GetEnvironmentVariable("XDG_STATE_HOME");
+        try
+        {
+            Directory.CreateDirectory(legacy);
+            File.SetUnixFileMode(
+                legacy,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            var note = Path.Combine(legacy, "keep.txt");
+            File.WriteAllText(note, "keep");
+            Environment.SetEnvironmentVariable("XDG_RUNTIME_DIR", null);
+            Environment.SetEnvironmentVariable("XDG_STATE_HOME", root);
+
+            var directory = Program.EnsureRuntimeDirectory();
+
+            Assert.NotNull(directory);
+            Assert.True(Directory.Exists(legacy));
+            Assert.True(File.Exists(note));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("XDG_RUNTIME_DIR", savedRuntime);
+            Environment.SetEnvironmentVariable("XDG_STATE_HOME", savedState);
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public void A_live_legacy_runtime_socket_is_left_untouched()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "vpn-runtime-" + Guid.NewGuid().ToString("N"));
+        var legacy = Path.Combine(root, "vpn-manager", "run");
+        var savedRuntime = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");
+        var savedState = Environment.GetEnvironmentVariable("XDG_STATE_HOME");
+        try
+        {
+            Directory.CreateDirectory(legacy);
+            File.SetUnixFileMode(
+                legacy,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            using var listener = new System.Net.Sockets.Socket(
+                System.Net.Sockets.AddressFamily.Unix,
+                System.Net.Sockets.SocketType.Stream,
+                System.Net.Sockets.ProtocolType.Unspecified);
+            listener.Bind(new System.Net.Sockets.UnixDomainSocketEndPoint(
+                Path.Combine(legacy, "benmoussa-vpn-manager.socket")));
+            listener.Listen(1);
+            Environment.SetEnvironmentVariable("XDG_RUNTIME_DIR", null);
+            Environment.SetEnvironmentVariable("XDG_STATE_HOME", root);
+
+            var directory = Program.EnsureRuntimeDirectory();
+
+            Assert.NotNull(directory);
+            Assert.True(Directory.Exists(legacy));
+            Assert.NotEmpty(Directory.EnumerateFileSystemEntries(legacy));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("XDG_RUNTIME_DIR", savedRuntime);
+            Environment.SetEnvironmentVariable("XDG_STATE_HOME", savedState);
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
     public void An_existing_runtime_directory_is_kept()
     {
         var saved = Environment.GetEnvironmentVariable("XDG_RUNTIME_DIR");

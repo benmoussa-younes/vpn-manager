@@ -13,7 +13,7 @@ vpn-manager (0.3.0-1) unstable; urgency=medium
     keep failed policy changes from altering the stored state.
   * Fix the unknown-profile error order and read-only wording; probe the
     required tools in diagnostics and keep the runtime fallback under the
-    benmoussa vendor path.
+    benmoussa vendor path, cleaning a stale legacy fallback directory.
 
  -- Younes Benmoussa <younes.benmoussa@bit-crafts.com>  Thu, 17 Dec 2026 15:10:00 +0000
 

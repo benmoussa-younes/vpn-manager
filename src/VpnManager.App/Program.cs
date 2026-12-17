@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using System.Runtime.InteropServices;
 using Avalonia;
 using Core.Diagnostics;
@@ -123,8 +124,88 @@ internal static class Program
         File.SetUnixFileMode(
             directory,
             UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        RemoveLegacyRuntimeDirectory(stateHome, directory);
         Environment.SetEnvironmentVariable("XDG_RUNTIME_DIR", directory);
         return directory;
+    }
+
+    private static void RemoveLegacyRuntimeDirectory(string stateHome, string currentDirectory)
+    {
+        try
+        {
+            var legacy = Path.Combine(stateHome, "vpn-manager", "run");
+            if (string.Equals(Path.GetFullPath(legacy), Path.GetFullPath(currentDirectory), StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            if (!Directory.Exists(legacy))
+            {
+                return;
+            }
+
+            if ((File.GetAttributes(legacy) & FileAttributes.ReparsePoint) != 0)
+            {
+                return;
+            }
+
+            if (!LinuxFileSystem.TryStat(legacy, out var status)
+                || status.Type != LinuxFileType.Directory
+                || (status.Mode & 0x3F) != 0)
+            {
+                return;
+            }
+
+            string[] expected = ["benmoussa-vpn-manager.socket", "benmoussa-vpn-manager.socket.lock"];
+            var entries = Directory.GetFileSystemEntries(legacy);
+            foreach (var entry in entries)
+            {
+                var name = Path.GetFileName(entry);
+                if (!expected.Contains(name, StringComparer.Ordinal))
+                {
+                    return;
+                }
+            }
+
+            var socketPath = Path.Combine(legacy, "benmoussa-vpn-manager.socket");
+            if (entries.Contains(socketPath, StringComparer.Ordinal) && IsSocketActive(socketPath))
+            {
+                return;
+            }
+
+            foreach (var entry in entries)
+            {
+                File.Delete(entry);
+            }
+
+            Directory.Delete(legacy);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+        }
+    }
+
+    private static bool IsSocketActive(string path)
+    {
+        using var socket = new Socket(AddressFamily.Unix, SocketType.Stream, ProtocolType.Unspecified);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(250));
+        try
+        {
+            socket.ConnectAsync(new UnixDomainSocketEndPoint(path), timeout.Token).AsTask().GetAwaiter().GetResult();
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return true;
+        }
+        catch (SocketException)
+        {
+            return false;
+        }
+        catch (ObjectDisposedException)
+        {
+            return false;
+        }
     }
 
     internal static string ResolveConfigDirectory(CoreHost host, string[] arguments)
