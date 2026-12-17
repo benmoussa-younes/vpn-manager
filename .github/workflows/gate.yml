@@ -96,7 +96,7 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
       - name: Gate, including the Native AOT proof
-        run: scripts run tools/scripts/binaries/gate.scs all --log gate.log
+        run: scripts run tools/scripts/binaries/gate.scs all --log "$RUNNER_TEMP/gate.log"
 
       - name: Upload the gate log
         if: always()
@@ -105,7 +105,7 @@ jobs:
           name: gate-log
           if-no-files-found: ignore
           retention-days: 7
-          path: gate.log
+          path: ${{ runner.temp }}/gate.log
 
       - name: Verify tag matches VersionPrefix
         if: inputs.release
@@ -154,11 +154,14 @@ jobs:
             exit 1
           fi
           git fetch --no-tags origin \
-            "+refs/heads/main:refs/remotes/origin/main"
-          if ! git merge-base --is-ancestor "$head_sha" origin/main; then
-            echo "TAG_NOT_ON_MAIN: ${head_sha} is not on origin/main" >&2
+            "+refs/heads/main:refs/heads/main"
+          if ! git merge-base --is-ancestor "$head_sha" main; then
+            echo "TAG_NOT_ON_MAIN: ${head_sha} is not on main" >&2
             exit 1
           fi
+          curl -fsSL "https://github.com/${GH_REPO%%/*}.gpg" \
+            | gpg --batch --quiet --import
+          git verify-tag "$TAG"
 
       - name: Build the Debian package in Debian trixie
         if: inputs.release
