@@ -20,7 +20,6 @@ TestResults/
 # Local planning: the roadmap and notes are never published.
 docs/
 
-# Local agent and editor state; the repository keeps one root AGENTS.md.
 .opencode/
 .agents/
 .vscode/
