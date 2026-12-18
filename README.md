@@ -1,26 +1,20 @@
 # VPN Manager
 
-A per-user WireGuard client for Debian GNOME: it imports profiles, connects and
-disconnects through NetworkManager, shows the live tunnel state, and never
-displays a private key.
-
-| Master-detail pane | New tunnel |
-|---|---|
-| ![Master-detail pane](assets/screenshots/master-detail.png) | ![New tunnel](assets/screenshots/new-tunnel.png) |
+A per-user WireGuard client for Debian GNOME: it imports profiles, connects and disconnects through NetworkManager, shows the live tunnel state, and never displays a private key.
 
 ## Why
 
-- Manages per-user WireGuard profiles through NetworkManager, one active tunnel
-  at a time.
+- Manages per-user WireGuard profiles through NetworkManager, one active tunnel at a time.
 - Keeps imported profiles read-only; profiles created with `+` stay editable.
 - Shows tunnel state, bandwidth, peers and DNS containment.
 - Applies reconnection, DNS mode and split search domains per profile.
-- Keeps the GUI unprivileged; `--fix-sysctl` is the one fixed polkit action.
-- Provides a headless CLI and a session D-Bus service for scripts and desktop
-  integration.
+- Keeps the GUI unprivileged; `--fix-sysctl` is the one fixed polkit action. The session D-Bus service and polkit actions use `com.bit-crafts`.
+- Provides a headless CLI and a session D-Bus service for scripts and desktop integration.
 - Manages WireGuard only: no server, no multi-protocol and no kill switch.
 
 ## Get started
+
+Prerequisites:
 
 - Debian 13 (trixie) amd64 with GNOME, NetworkManager and `wireguard-tools`.
 - x86-64-v3 (AVX2, BMI2, FMA; Haswell 2013+) for the Native AOT binaries.
@@ -52,20 +46,21 @@ scripts run tools/scripts/binaries/gate.scs
 packaging/build-deb.scs
 ```
 
-The gate needs the Scripts interpreter, Git, `reuse`, `shellcheck`, the Native
-AOT toolchain and `dbus-run-session`.
+The gate needs the Scripts interpreter, Git, `reuse`, `shellcheck`, the Native AOT toolchain and `dbus-run-session`.
 
 ## Help
 
 - Manual: `vpn-manager --help` and `man vpn-manager`
-- Security policy and private vulnerability reports: [SECURITY.md](SECURITY.md)
+- Security policy and private reports: [SECURITY.md](SECURITY.md)
+- Licence: [LICENSE](LICENSE) (`GPL-3.0-or-later`); third-party notices: [THIRD-PARTY](THIRD-PARTY)
 - Changes: [CHANGELOG.md](CHANGELOG.md)
-- Licence: [LICENSE](LICENSE) (`GPL-3.0-or-later`); third-party notices are in
-  `THIRD-PARTY`
-- Screenshots use placeholder keys and endpoint.
+
+## Contributing
+
+- Fork-only: external contributions are not accepted; forks are welcome under the licence terms.
+- Workflow: [CONTRIBUTING.md](CONTRIBUTING.md).
+- Security reports: [SECURITY.md](SECURITY.md), never a public issue.
 
 ## Maintainers
 
-Younes BENMOUSSA <younes.benmoussa@bit-crafts.com>. Maintained as is by one
-author: no support contract, service level or warranty beyond the licence.
-External contributions are not accepted; forks are welcome.
+- Younes BENMOUSSA; maintained as is by one author with no support contract, service level or warranty beyond the licence.
