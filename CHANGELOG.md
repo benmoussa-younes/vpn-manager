@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- The release workflow attests a JSON SBOM for the release assets.
+
+### Changed
+
+- The README follows the five entry-point questions.
+- The Debian package is built by `packaging/build-deb.scs` instead of
+  `packaging/build-deb.sh`.
+- The legacy mark document is retired; the owner copyright and contact domain
+  remain. The D-Bus and polkit identifiers stay `com.bit-crafts`.
+
 ## [0.3.0] - 2026-12-17
 
 ### Added
