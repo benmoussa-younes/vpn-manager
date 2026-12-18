@@ -12,7 +12,7 @@ namespace VpnManager.App.DBus;
 
 internal sealed class VpnManagerDbusService : IPathMethodHandler, IAsyncDisposable
 {
-    internal const string ServiceName = "com.benmoussa.VpnManager";
+    internal const string ServiceName = "com.bit-crafts.VpnManager";
     internal const string ObjectPath = "/com/bit_crafts/VpnManager";
     internal const string InterfaceName = "com.bit_crafts.VpnManager1";
 

@@ -39,8 +39,8 @@ public function findings(base: path) -> list<string> {
     let props = repo.read_text(base, "Directory.Build.props")
     let rules = repo.read_text(base, "packaging/debian/rules")
     let links = repo.read_text(base, "packaging/debian/vpn-manager.links")
-    let policy = repo.read_text(base, "packaging/polkit/com.benmoussa.vpn-manager.policy")
-    let service = repo.read_text(base, "packaging/dbus/com.benmoussa.VpnManager.service")
+    let policy = repo.read_text(base, "packaging/polkit/com.bit-crafts.vpn-manager.policy")
+    let service = repo.read_text(base, "packaging/dbus/com.bit-crafts.VpnManager.service")
 
     let version_text = between(first_line(changelog), "(", ")")
     let upstream = version_text.split("-")[0]
@@ -90,8 +90,8 @@ public function findings(base: path) -> list<string> {
 
     for surface in [
         "packaging/vpn-manager.desktop",
-        "packaging/polkit/com.benmoussa.vpn-manager.policy",
-        "packaging/dbus/com.benmoussa.VpnManager.service",
+        "packaging/polkit/com.bit-crafts.vpn-manager.policy",
+        "packaging/dbus/com.bit-crafts.VpnManager.service",
     ] {
         if not repo.exists(base, surface) {
             problems.append("missing {surface}")
@@ -106,7 +106,7 @@ public function findings(base: path) -> list<string> {
     if not links.contains("usr/lib/vpn-manager/vpn-manager usr/bin/vpn-manager") {
         problems.append("packaging/debian/vpn-manager.links: no usr/bin/vpn-manager link")
     }
-    if not policy.contains("com.benmoussa.vpn-manager.sysctl-src-valid-mark") {
+    if not policy.contains("com.bit-crafts.vpn-manager.sysctl-src-valid-mark") {
         problems.append("packaging/polkit: no sysctl-src-valid-mark action")
     }
     if not policy.contains("/usr/lib/vpn-manager/vpn-manager-helper") {
@@ -123,8 +123,8 @@ public function findings(base: path) -> list<string> {
             problems.append("packaging/polkit: missing `{expected}`")
         }
     }
-    if not service.contains("Name=com.benmoussa.VpnManager") {
-        problems.append("packaging/dbus: no com.benmoussa.VpnManager service")
+    if not service.contains("Name=com.bit-crafts.VpnManager") {
+        problems.append("packaging/dbus: no com.bit-crafts.VpnManager service")
     }
 
     let lines = changelog.split("\n")

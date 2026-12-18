@@ -206,11 +206,11 @@ written as `VpnManager.*` on Core v0.2.3.
 - A headless CLI: `--status [--json]`, `--connect`, `--disconnect` and
   `--policy --auto-reconnect/--dns-mode/--dns-search`.
 - A fixed root helper and the polkit action
-  `com.benmoussa.vpn-manager.sysctl-src-valid-mark`; `--fix-sysctl` sets and
+  `com.bit-crafts.vpn-manager.sysctl-src-valid-mark`; `--fix-sysctl` sets and
   verifies the full-tunnel sysctl through `pkexec`.
 - An `nmcli monitor` event stream for immediate state refresh, with the periodic
   poll as fallback.
-- A user-session D-Bus service, `com.benmoussa.VpnManager`, with status,
+- A user-session D-Bus service, `com.bit-crafts.VpnManager`, with status,
   connect, disconnect and policy methods; the package ships its activation file.
 - The product has no tray icon: closing the window quits, asking before
   disconnecting a connected profile, and a session end closes without that

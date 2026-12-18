@@ -4,7 +4,7 @@
  "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
 <policyconfig>
   <vendor>VPN Manager</vendor>
-  <action id="com.benmoussa.vpn-manager.sysctl-src-valid-mark">
+  <action id="com.bit-crafts.vpn-manager.sysctl-src-valid-mark">
     <description>Set the WireGuard full-tunnel reverse-path sysctl</description>
     <message>Authentication is required to set the WireGuard full-tunnel sysctl.</message>
     <defaults>

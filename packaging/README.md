@@ -19,7 +19,7 @@ Native AOT, `dpkg-deb`, and Core present at the `CORE_VERSION`/`CORE_COMMIT` pin
 in `build-dependencies/core`.
 
 The package also installs the root-owned `vpn-manager-helper` and the polkit
-action `com.benmoussa.vpn-manager.sysctl-src-valid-mark`; `pkexec` launches the
+action `com.bit-crafts.vpn-manager.sysctl-src-valid-mark`; `pkexec` launches the
 helper and polkit asks the operator.
 
 `lintian` on the hand-built binary reports the three libraries embedded in

@@ -502,7 +502,7 @@ public sealed class DbusIntegrationTests
         process.StartInfo.ArgumentList.Add("--session");
         process.StartInfo.ArgumentList.Add("--print-reply");
         process.StartInfo.ArgumentList.Add("--type=method_call");
-        process.StartInfo.ArgumentList.Add("--dest=com.benmoussa.VpnManager");
+        process.StartInfo.ArgumentList.Add("--dest=com.bit-crafts.VpnManager");
         process.StartInfo.ArgumentList.Add("/com/bit_crafts/VpnManager");
         process.StartInfo.ArgumentList.Add("com.bit_crafts.VpnManager1.Connect");
         process.StartInfo.ArgumentList.Add(typedArgument);
@@ -533,7 +533,7 @@ public sealed class DbusIntegrationTests
         process.StartInfo.ArgumentList.Add("call");
         process.StartInfo.ArgumentList.Add("--session");
         process.StartInfo.ArgumentList.Add("--dest");
-        process.StartInfo.ArgumentList.Add("com.benmoussa.VpnManager");
+        process.StartInfo.ArgumentList.Add("com.bit-crafts.VpnManager");
         process.StartInfo.ArgumentList.Add("--object-path");
         process.StartInfo.ArgumentList.Add("/com/bit_crafts/VpnManager");
         process.StartInfo.ArgumentList.Add("--method");
