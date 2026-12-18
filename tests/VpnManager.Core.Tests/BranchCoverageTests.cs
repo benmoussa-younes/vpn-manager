@@ -237,8 +237,8 @@ public sealed class BranchCoverageTests
 
         var environment = await runner.RunAsync(new ProcessRequest(
             "/usr/bin/printenv",
-            ["BITCRAFTS_TEST"],
-            Environment: new Dictionary<string, string> { ["BITCRAFTS_TEST"] = "ok" }));
+            ["VPN_MANAGER_TEST"],
+            Environment: new Dictionary<string, string> { ["VPN_MANAGER_TEST"] = "ok" }));
 
         Assert.Equal(0, environment.ExitCode);
         Assert.Equal("ok", environment.StandardOutput.Trim());
