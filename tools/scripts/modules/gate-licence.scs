@@ -26,7 +26,7 @@ function licence_mode_problems(base: path) -> list<string> {
 }
 
 public function check(base: path, options: map<string, string>) -> list<string> {
-    let mutable problems = reuse.reuse_problems(base, "reuse", ["lint"], repo.tool_environment())
+    let mutable problems = reuse.lint_problems(base)
     let gpl = repo.read_text(base, "LICENSES/GPL-3.0-or-later.txt")
     if not gpl.contains("GNU GENERAL PUBLIC LICENSE") {
         problems.append("LICENSES/GPL-3.0-or-later.txt does not carry the GPL text")

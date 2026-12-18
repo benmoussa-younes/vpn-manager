@@ -66,14 +66,15 @@ jobs:
       - name: Scripts interpreter
         run: |
           curl -fsSL -o "$RUNNER_TEMP/scripts.tar.gz" \
-            https://github.com/benmoussa-younes/scripts/releases/download/v0.3.0/scripts_0.3.0_linux-x64.tar.gz
-          echo "ceb83ff59e226644d0b12dbebbfe751145e36118175e055c5e1eead9adb0c7a8  $RUNNER_TEMP/scripts.tar.gz" | sha256sum -c -
+            https://github.com/benmoussa-younes/scripts/releases/download/v0.7.1/scripts_0.7.1_linux-x64.tar.gz
+          echo "399c98121ddfb27e61e4886ced0f41a6a3f91ead71b2ee13d6ccecc1e88eb325  $RUNNER_TEMP/scripts.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/scripts.tar.gz" -C "$RUNNER_TEMP"
-          sudo install -m 0755 "$RUNNER_TEMP/scripts-0.3.0/scripts" /usr/local/bin/scripts
+          sudo install -m 0755 "$RUNNER_TEMP/scripts-0.7.1/scripts" /usr/local/bin/scripts
+          test "$(scripts --version)" = "scripts 0.7.1"
 
       - name: Gate syntax
         run: |
-          for program in tools/scripts/binaries/*.scs; do
+          for program in tools/scripts/binaries/*.scs packaging/build-deb.scs; do
             scripts check --deny-warnings "$program"
             scripts format --check "$program"
           done
@@ -171,6 +172,7 @@ jobs:
             -v "$GITHUB_WORKSPACE:/workspace" \
             -w /workspace \
             -v "$dotnet_root:/dotnet:ro" \
+            -v "$(command -v scripts):/usr/local/bin/scripts:ro" \
             -e DOTNET_ROOT=/dotnet \
             -e PATH=/dotnet:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
             -e DOTNET_SYSTEM_GLOBALIZATION_INVARIANT=1 \
@@ -179,8 +181,8 @@ jobs:
               apt-get update &&
               apt-get install -y --no-install-recommends \
                 clang zlib1g-dev libfontconfig1 dpkg binutils \
-                findutils gzip ca-certificates &&
-              packaging/build-deb.sh
+                findutils gzip ca-certificates libsodium23 libssl3t64 &&
+              packaging/build-deb.scs
             '
           sudo chown -R "$(id -u):$(id -g)" artifacts
 

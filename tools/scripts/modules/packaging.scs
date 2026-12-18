@@ -35,7 +35,7 @@ public function findings(base: path) -> list<string> {
     let changelog = repo.read_text(base, "packaging/debian/changelog")
     let control = repo.read_text(base, "packaging/debian/control")
     let markdown = repo.read_text(base, "CHANGELOG.md")
-    let build_script = repo.read_text(base, "packaging/build-deb.sh")
+    let build_script = repo.read_text(base, "packaging/build-deb.scs")
     let props = repo.read_text(base, "Directory.Build.props")
     let rules = repo.read_text(base, "packaging/debian/rules")
     let links = repo.read_text(base, "packaging/debian/vpn-manager.links")
@@ -62,10 +62,15 @@ public function findings(base: path) -> list<string> {
         }
     }
 
-    let built_depends = field(build_script, "Depends:")
+    let mutable built_depends = ""
+    for line in build_script.split("\n") {
+        if line.contains("Depends:") {
+            built_depends = line.split("Depends:")[1].trim_whitespace()
+        }
+    }
     for dependency in ["network-manager", "wireguard-tools", "procps", "pkexec"] {
         if not built_depends.contains(dependency) {
-            problems.append("packaging/build-deb.sh: Depends does not name {dependency}")
+            problems.append("packaging/build-deb.scs: Depends does not name {dependency}")
         }
     }
 
