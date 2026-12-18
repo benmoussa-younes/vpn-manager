@@ -110,7 +110,7 @@ control not named here is not claimed.
 
 ### The one privileged action, and what it cannot do
 
-- Action `com.bit-crafts.vpn-manager.sysctl-src-valid-mark`, with
+- Action `com.benmoussa.vpn-manager.sysctl-src-valid-mark`, with
   `allow_any=no`, `allow_inactive=no`, `allow_active=auth_admin_keep`.
 - The polkit file pins both the helper path and `argv1`; the application invokes
   exactly `[HelperPath, Verb]`; the helper accepts only

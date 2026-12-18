@@ -264,8 +264,8 @@ if filesystem.path_exists(icon) {
 make_directories(package_root / "usr/share/icons/hicolor", "mkdir hicolor")
 let _ = run_checked("cp", ["-a", (repo / "packaging/icons/hicolor/.").to_string(), (package_root / "usr/share/icons/hicolor/").to_string()], repo)
 copy_file(source = repo / "packaging/debian/60-vpn-manager.conf", destination = package_root / "usr/lib/sysctl.d/60-vpn-manager.conf", label = "copy sysctl drop-in")
-copy_file(source = repo / "packaging/polkit/com.bit-crafts.vpn-manager.policy", destination = package_root / "usr/share/polkit-1/actions/com.bit-crafts.vpn-manager.policy", label = "copy polkit action")
-copy_file(source = repo / "packaging/dbus/com.bit-crafts.VpnManager.service", destination = package_root / "usr/share/dbus-1/services/com.bit-crafts.VpnManager.service", label = "copy dbus service")
+copy_file(source = repo / "packaging/polkit/com.benmoussa.vpn-manager.policy", destination = package_root / "usr/share/polkit-1/actions/com.benmoussa.vpn-manager.policy", label = "copy polkit action")
+copy_file(source = repo / "packaging/dbus/com.benmoussa.VpnManager.service", destination = package_root / "usr/share/dbus-1/services/com.benmoussa.VpnManager.service", label = "copy dbus service")
 
 let documents = package_root / "usr/share/doc/vpn-manager"
 for name in ["NOTICE", "THIRD-PARTY", "SECURITY.md", "LICENSES/GPL-2.0-or-later.txt", "LICENSES/GPL-3.0-or-later.txt", "LICENSES/LGPL-3.0-or-later.txt", "LICENSES/CC-BY-SA-4.0.txt"] {
